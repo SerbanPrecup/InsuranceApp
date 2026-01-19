@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+from typing import Tuple, Sequence, Dict, Any, Union
+
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.scoping import scoped_session
+from sqlalchemy.exc import IntegrityError
+
+from app.services.errors import NotFoundError, ValidationError
+from app.models import BuildingModel, ClientModel, CityModel
+from app.models.building import BuildingType, RiskIndicator
+
+class BuildingService:
+    def __init__(self, session: Union[Session, scoped_session]):
+        self.session = session
+
+    def list_client_buildings(
+        self,
+        client_id: int,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> Tuple[Sequence[BuildingModel], int]:
+        if page < 1:
+            raise ValidationError("page must be >= 1")
+        if page_size < 1 or page_size > 100:
+            raise ValidationError("page_size must be between 1 and 100")
+
+        client = self.session.get(ClientModel, client_id)
+        if not client:
+            raise NotFoundError("client", client_id)
+
+        count_stmt = select(func.count()).select_from(BuildingModel).where(
+            BuildingModel.owner_id == client_id
+        )
+        total = self.session.execute(count_stmt).scalar_one()
+
+        stmt = (
+            select(BuildingModel)
+            .where(BuildingModel.owner_id == client_id)
+            .options(selectinload(BuildingModel.city))
+            .order_by(BuildingModel.id.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        items = self.session.execute(stmt).scalars().all()
+        return items, total
+
+    def get_building_by_id(self, building_id: int) -> BuildingModel:
+        building = self.session.get(BuildingModel, building_id)
+        if not building:
+            raise NotFoundError("building", building_id)
+        return building
+
+    def create_building_for_client(self, client_id: int, data: Dict[str, Any]) -> BuildingModel:
+        client = self.session.get(ClientModel,client_id)
+        if not client:
+            raise NotFoundError("client", client_id)
+        
+        city_id = data["city_id"]
+        city = self.session.get(CityModel,city_id)
+        if not city:
+            raise NotFoundError("city", city_id)
+        
+        risk_indicator = (
+            RiskIndicator(data["risk_indicator"])
+            if data.get("risk_indicator")
+            else None
+        )
+
+        building = BuildingModel()
+        building.owner_id = client_id
+        building.city_id = city_id
+        building.street = data["street"]
+        building.number = data["number"]
+        building.construction_year = data.get("construction_year")
+        building.building_type = BuildingType(data["building_type"])
+        building.floors = data.get("floors")
+        building.surface_area = data.get("surface_area")
+        building.insured_value = data["insured_value"]
+        building.risk_indicator = risk_indicator
+
+        self.session.add(building)
+        try:
+            self.session.commit()
+        except IntegrityError as e:
+            self.session.rollback()
+            raise ValidationError("invalid building data") from e
+
+        self.session.refresh(building)
+        return building
+
+    def update_building(self, building_id: int, data: Dict[str, Any]) -> BuildingModel:
+        building = self.session.get(BuildingModel, building_id)
+        
+        if not building:
+            raise NotFoundError("building", building_id)
+        
+        if "owner_id" in data:
+             raise ValidationError("owner_id cannot be updated")
+
+        if "city_id" in data and data["city_id"] is not None:
+            city_id = int(data["city_id"])
+            city = self.session.get(CityModel, city_id)
+            if not city:
+                raise NotFoundError("city", city_id)
+            building.city_id = city_id
+
+        if "building_type" in data and data["building_type"] is not None:
+            building.building_type = BuildingType(data["building_type"])
+
+        if "risk_indicator" in data:
+            building.risk_indicator = (
+                RiskIndicator(data["risk_indicator"])
+                if data.get("risk_indicator")
+                else None
+            )
+
+        if "street" in data and data["street"] is not None:
+            building.street = data["street"].strip()
+
+        if "number" in data and data["number"] is not None:
+            building.number = data["number"].strip()
+
+        if "construction_year" in data:
+            building.construction_year = data.get("construction_year")
+
+        if "floors" in data:
+            building.floors = data.get("floors")
+
+        if "surface_area" in data:
+            building.surface_area = data.get("surface_area")
+
+        if "insured_value" in data and data["insured_value"] is not None:
+            building.insured_value = data["insured_value"]
+
+        try:
+            self.session.commit()
+        except IntegrityError as e:
+            self.session.rollback()
+            raise ValidationError("invalid update data") from e
+
+        self.session.refresh(building)
+        return building

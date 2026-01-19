@@ -1,0 +1,37 @@
+from flask import Flask,g
+from flask_smorest import Api
+from dotenv import load_dotenv
+
+from .config import Config
+from .extensions import db, migrate
+from .utils.errors import register_error_handlers
+
+def create_app():
+    load_dotenv()
+
+    app = Flask(__name__)
+    app.config.from_object(Config)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    
+    @app.after_request
+    def add_pagination_headers(response):
+        headers = getattr(g,"_pagination_headers", None)
+        if headers:
+            for k,v in headers.items():
+                response.headers[k] = v
+        return response
+
+    api = Api(app)
+
+    from app.resources.broker.geography_routes import blp as broker_geography_blp
+    from app.resources.broker.client_routes import blp as broker_clients_blp
+    from app.resources.broker.buildings_route import blp as broker_building_blp
+
+    api.register_blueprint(broker_geography_blp)
+    api.register_blueprint(broker_clients_blp)
+    api.register_blueprint(broker_building_blp)
+
+    register_error_handlers(app)
+    return app
