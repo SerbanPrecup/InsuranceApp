@@ -5,12 +5,14 @@ from flask_smorest import Api
 from .config import Config
 from .extensions import db, migrate
 from .utils.errors import register_error_handlers
+from .utils.logging import configure_logging
 
 
 def create_app():
     load_dotenv()
 
     app = Flask(__name__)
+    configure_logging()
     app.config.from_object(Config)
 
     db.init_app(app)
@@ -28,8 +30,7 @@ def create_app():
 
     from app.resources.broker.buildings_route import blp as broker_building_blp
     from app.resources.broker.client_routes import blp as broker_clients_blp
-    from app.resources.broker.geography_routes import \
-        blp as broker_geography_blp
+    from app.resources.broker.geography_routes import blp as broker_geography_blp
 
     api.register_blueprint(broker_geography_blp)
     api.register_blueprint(broker_clients_blp)

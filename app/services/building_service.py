@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict, Sequence, Tuple, Union
 
 from sqlalchemy import func, select
@@ -10,6 +11,8 @@ from sqlalchemy.orm.scoping import scoped_session
 from app.models import BuildingModel, CityModel, ClientModel
 from app.models.building import BuildingType, RiskIndicator
 from app.services.errors import NotFoundError, ValidationError
+
+logger = logging.getLogger(__name__)
 
 
 class BuildingService:
@@ -27,8 +30,17 @@ class BuildingService:
         if page_size < 1 or page_size > 100:
             raise ValidationError("page_size must be between 1 and 100")
 
+        logger.debug(
+            "Listing buildings for client",
+            extra={"client_id": client_id, "page": page, "page_size": page_size},
+        )
+
         client = self.session.get(ClientModel, client_id)
         if not client:
+            logger.warning(
+                "Client not found when listing buildings",
+                extra={"client_id": client_id},
+            )
             raise NotFoundError("client", client_id)
 
         count_stmt = (
@@ -47,24 +59,49 @@ class BuildingService:
             .limit(page_size)
         )
         items = self.session.execute(stmt).scalars().all()
+        logger.info(
+            "List client buildings completed",
+            extra={
+                "client_id": client_id,
+                "result_count": len(items),
+                "total": total,
+                "page": page,
+            },
+        )
         return items, total
 
     def get_building_by_id(self, building_id: int) -> BuildingModel:
+        logger.debug("Fetching building by id", extra={"building_id": building_id})
+
         building = self.session.get(BuildingModel, building_id)
         if not building:
+            logger.warning("Building not found", extra={"building_id": building_id})
             raise NotFoundError("building", building_id)
         return building
 
     def create_building_for_client(
         self, client_id: int, data: Dict[str, Any]
     ) -> BuildingModel:
+        logger.info(
+            "Creating building for client",
+            extra={"client_id": client_id, "city_id": data.get("city_id")},
+        )
+
         client = self.session.get(ClientModel, client_id)
         if not client:
+            logger.warning(
+                "Client not found when creating building",
+                extra={"client_id": client_id},
+            )
             raise NotFoundError("client", client_id)
 
         city_id = data["city_id"]
         city = self.session.get(CityModel, city_id)
         if not city:
+            logger.warning(
+                "City not found when creating building",
+                extra={"client_id": client_id, "city_id": city_id},
+            )
             raise NotFoundError("city", city_id)
 
         risk_indicator = (
@@ -90,24 +127,50 @@ class BuildingService:
             self.session.commit()
         except IntegrityError as e:
             self.session.rollback()
+            logger.warning(
+                "Building creation failed (IntegrityError)",
+                extra={"client_id": client_id, "city_id": city_id},
+                exc_info=e,
+            )
             raise ValidationError("invalid building data") from e
 
         self.session.refresh(building)
+        logger.info(
+            "Building created",
+            extra={
+                "building_id": building.id,
+                "client_id": client_id,
+                "city_id": city_id,
+            },
+        )
         return building
 
     def update_building(self, building_id: int, data: Dict[str, Any]) -> BuildingModel:
+        logger.info("Updating building", extra={"building_id": building_id})
+
         building = self.session.get(BuildingModel, building_id)
 
         if not building:
+            logger.warning(
+                "Building not found for update", extra={"building_id": building_id}
+            )
             raise NotFoundError("building", building_id)
 
         if "owner_id" in data:
+            logger.warning(
+                "Attempt to update immutable field owner_id",
+                extra={"building_id": building_id},
+            )
             raise ValidationError("owner_id cannot be updated")
 
         if "city_id" in data and data["city_id"] is not None:
             city_id = int(data["city_id"])
             city = self.session.get(CityModel, city_id)
             if not city:
+                logger.warning(
+                    "City not found when updating building",
+                    extra={"building_id": building_id, "city_id": city_id},
+                )
                 raise NotFoundError("city", city_id)
             building.city_id = city_id
 
@@ -143,7 +206,13 @@ class BuildingService:
             self.session.commit()
         except IntegrityError as e:
             self.session.rollback()
+            logger.warning(
+                "Building update failed (IntegrityError)",
+                extra={"building_id": building_id},
+                exc_info=e,
+            )
             raise ValidationError("invalid update data") from e
 
         self.session.refresh(building)
+        logger.info("Building updated", extra={"building_id": building.id})
         return building
