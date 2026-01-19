@@ -1,3 +1,8 @@
-from app.schemas.buildings import BuildingSchema, BuildingCreateSchema, BuildingUpdateSchema, PlainBuildingSchema
-from app.schemas.client import PlainClientSchema, ClientSchema, ClientCreateSchema, ClientUpdateSchema
-from app.schemas.geography_schemas import CountrySchema, CountySchema, CitySchema, PlainCountrySchema, PlainCitySchema, PlainCountySchema
+from app.schemas.buildings import (BuildingCreateSchema, BuildingSchema,
+                                   BuildingUpdateSchema, PlainBuildingSchema)
+from app.schemas.client import (ClientCreateSchema, ClientSchema,
+                                ClientUpdateSchema, PlainClientSchema)
+from app.schemas.geography_schemas import (CitySchema, CountrySchema,
+                                           CountySchema, PlainCitySchema,
+                                           PlainCountrySchema,
+                                           PlainCountySchema)

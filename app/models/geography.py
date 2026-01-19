@@ -1,7 +1,8 @@
 from typing import List
 
-from sqlalchemy import Integer, String, ForeignKey, UniqueConstraint
+from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.extensions import db
 
 
@@ -30,7 +31,9 @@ class CountyModel(db.Model):
         nullable=False,
     )
 
-    country: Mapped["CountryModel"] = relationship("CountryModel", back_populates="counties")
+    country: Mapped["CountryModel"] = relationship(
+        "CountryModel", back_populates="counties"
+    )
     cities: Mapped[List["CityModel"]] = relationship(
         "CityModel",
         back_populates="county",
@@ -55,7 +58,9 @@ class CityModel(db.Model):
     )
 
     county: Mapped["CountyModel"] = relationship("CountyModel", back_populates="cities")
-    buildings: Mapped[List["BuildingModel"]] = relationship("BuildingModel", back_populates="city")
+    buildings: Mapped[List["BuildingModel"]] = relationship(
+        "BuildingModel", back_populates="city"
+    )
 
     __table_args__ = (
         UniqueConstraint("county_id", "name", name="uq_city_county_name"),

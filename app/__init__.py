@@ -1,10 +1,11 @@
-from flask import Flask,g
-from flask_smorest import Api
 from dotenv import load_dotenv
+from flask import Flask, g
+from flask_smorest import Api
 
 from .config import Config
 from .extensions import db, migrate
 from .utils.errors import register_error_handlers
+
 
 def create_app():
     load_dotenv()
@@ -14,20 +15,21 @@ def create_app():
 
     db.init_app(app)
     migrate.init_app(app, db)
-    
+
     @app.after_request
     def add_pagination_headers(response):
-        headers = getattr(g,"_pagination_headers", None)
+        headers = getattr(g, "_pagination_headers", None)
         if headers:
-            for k,v in headers.items():
+            for k, v in headers.items():
                 response.headers[k] = v
         return response
 
     api = Api(app)
 
-    from app.resources.broker.geography_routes import blp as broker_geography_blp
-    from app.resources.broker.client_routes import blp as broker_clients_blp
     from app.resources.broker.buildings_route import blp as broker_building_blp
+    from app.resources.broker.client_routes import blp as broker_clients_blp
+    from app.resources.broker.geography_routes import \
+        blp as broker_geography_blp
 
     api.register_blueprint(broker_geography_blp)
     api.register_blueprint(broker_clients_blp)

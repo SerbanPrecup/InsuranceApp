@@ -1,31 +1,32 @@
 from __future__ import annotations
-from typing import Optional, Tuple, Sequence, Dict, Any, Union
 
-from sqlalchemy import select, func
+from typing import Any, Dict, Optional, Sequence, Tuple, Union
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.scoping import scoped_session
-from sqlalchemy.exc import IntegrityError
-from app.services.errors import NotFoundError, ConflictError, ValidationError
 
 from app.models import ClientModel, ClientType
+from app.services.errors import ConflictError, NotFoundError, ValidationError
+
 
 class ClientService:
     def __init__(self, session: Union[Session, scoped_session]):
         self.session = session
 
     def search_clients(
-            self,
-            name: Optional[str] = None,
-            identifier: Optional[str] = None,
-            page: int = 1,
-            page_size: int = 20,
-            ) -> Tuple[Sequence[ClientModel], int]:
-        
+        self,
+        name: Optional[str] = None,
+        identifier: Optional[str] = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> Tuple[Sequence[ClientModel], int]:
         if page < 1:
             raise ValidationError("page must be >= 1")
         if page_size < 1 or page_size > 100:
             raise ValidationError("page_size must be between 1 and 100")
-        
+
         stmt = select(ClientModel)
         count_stmt = select(func.count()).select_from(ClientModel)
 
@@ -41,11 +42,15 @@ class ClientService:
 
         total = self.session.execute(count_stmt).scalar_one()
 
-        stmt = stmt.order_by(ClientModel.name.asc()).offset((page - 1) * page_size).limit(page_size)
+        stmt = (
+            stmt.order_by(ClientModel.name.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
 
         items = self.session.execute(stmt).scalars().all()
         return items, total
-    
+
     def get_client_by_id(self, client_id: int) -> ClientModel:
         stmt = (
             select(ClientModel)
@@ -81,7 +86,6 @@ class ClientService:
             raise ConflictError("client", "unique constraint violated") from e
         self.session.refresh(client)
         return client
-
 
     def update_client(self, client_id: int, data: Dict[str, Any]) -> ClientModel:
         stmt = select(ClientModel).where(ClientModel.id == client_id)

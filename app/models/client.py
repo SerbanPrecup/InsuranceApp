@@ -1,10 +1,11 @@
 import enum
-from typing import Optional, List
+from typing import List, Optional
 
-from sqlalchemy import String, Enum
+from sqlalchemy import Enum, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.extensions import db
+
 
 class ClientType(enum.Enum):
     individual = "individual"
@@ -17,19 +18,18 @@ class ClientModel(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     client_type: Mapped[ClientType] = mapped_column(
-        Enum(ClientType, name="client_type"),
-        nullable=False
+        Enum(ClientType, name="client_type"), nullable=False
     )
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     identifier: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
 
-    email: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, unique=True)
+    email: Mapped[Optional[str]] = mapped_column(
+        String(100), nullable=True, unique=True
+    )
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, unique=True)
     address: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
 
     buildings: Mapped[List["BuildingModel"]] = relationship(
-        "BuildingModel",
-        back_populates="owner"
+        "BuildingModel", back_populates="owner"
     )
-

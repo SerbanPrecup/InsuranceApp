@@ -2,7 +2,7 @@ import enum
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Integer, String, ForeignKey, Numeric, Enum
+from sqlalchemy import Enum, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.extensions import db
@@ -39,8 +39,7 @@ class BuildingModel(db.Model):
     )
 
     building_type: Mapped[BuildingType] = mapped_column(
-        Enum(BuildingType, name="building_type"),
-        nullable=False
+        Enum(BuildingType, name="building_type"), nullable=False
     )
 
     street: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -49,13 +48,16 @@ class BuildingModel(db.Model):
     construction_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     floors: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
-    surface_area: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
+    surface_area: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
     insured_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
 
     risk_indicator: Mapped[Optional[RiskIndicator]] = mapped_column(
-        Enum(RiskIndicator, name="risk_indicator"),
-        nullable=True
+        Enum(RiskIndicator, name="risk_indicator"), nullable=True
     )
 
-    owner: Mapped["ClientModel"] = relationship("ClientModel", back_populates="buildings")
+    owner: Mapped["ClientModel"] = relationship(
+        "ClientModel", back_populates="buildings"
+    )
     city: Mapped["CityModel"] = relationship("CityModel", back_populates="buildings")

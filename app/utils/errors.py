@@ -1,10 +1,7 @@
 from flask import jsonify
 
-from app.services.errors import (
-    ValidationError,
-    NotFoundError,
-    ConflictError,
-)
+from app.services.errors import ConflictError, NotFoundError, ValidationError
+
 
 def register_error_handlers(app):
     @app.errorhandler(ValidationError)

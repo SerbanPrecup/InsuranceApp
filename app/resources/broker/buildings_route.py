@@ -1,15 +1,11 @@
-from flask_smorest import Blueprint
+from flask import g, request
 from flask.views import MethodView
-from flask import request, g
+from flask_smorest import Blueprint
 
 from app.extensions import db
+from app.schemas import (BuildingCreateSchema, BuildingSchema,
+                         BuildingUpdateSchema, PlainBuildingSchema)
 from app.services import BuildingService
-from app.schemas import (
-    PlainBuildingSchema,
-    BuildingSchema,
-    BuildingCreateSchema,
-    BuildingUpdateSchema,
-)
 
 blp = Blueprint(
     "broker_buildings",
@@ -17,6 +13,7 @@ blp = Blueprint(
     url_prefix="/api/brokers",
     description="Broker - Buildings endpoints",
 )
+
 
 @blp.route("/clients/<int:client_id>/buildings")
 class ClientBuildingsCollection(MethodView):
@@ -42,6 +39,7 @@ class ClientBuildingsCollection(MethodView):
     def post(self, payload, client_id: int):
         service = BuildingService(db.session)
         return service.create_building_for_client(client_id, payload)
+
 
 @blp.route("/buildings/<int:building_id>")
 class BuildingItem(MethodView):

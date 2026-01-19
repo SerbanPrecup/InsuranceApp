@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from typing import Tuple, Sequence, Dict, Any, Union
+from typing import Any, Dict, Sequence, Tuple, Union
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.scoping import scoped_session
-from sqlalchemy.exc import IntegrityError
 
-from app.services.errors import NotFoundError, ValidationError
-from app.models import BuildingModel, ClientModel, CityModel
+from app.models import BuildingModel, CityModel, ClientModel
 from app.models.building import BuildingType, RiskIndicator
+from app.services.errors import NotFoundError, ValidationError
+
 
 class BuildingService:
     def __init__(self, session: Union[Session, scoped_session]):
@@ -30,8 +31,10 @@ class BuildingService:
         if not client:
             raise NotFoundError("client", client_id)
 
-        count_stmt = select(func.count()).select_from(BuildingModel).where(
-            BuildingModel.owner_id == client_id
+        count_stmt = (
+            select(func.count())
+            .select_from(BuildingModel)
+            .where(BuildingModel.owner_id == client_id)
         )
         total = self.session.execute(count_stmt).scalar_one()
 
@@ -52,16 +55,18 @@ class BuildingService:
             raise NotFoundError("building", building_id)
         return building
 
-    def create_building_for_client(self, client_id: int, data: Dict[str, Any]) -> BuildingModel:
-        client = self.session.get(ClientModel,client_id)
+    def create_building_for_client(
+        self, client_id: int, data: Dict[str, Any]
+    ) -> BuildingModel:
+        client = self.session.get(ClientModel, client_id)
         if not client:
             raise NotFoundError("client", client_id)
-        
+
         city_id = data["city_id"]
-        city = self.session.get(CityModel,city_id)
+        city = self.session.get(CityModel, city_id)
         if not city:
             raise NotFoundError("city", city_id)
-        
+
         risk_indicator = (
             RiskIndicator(data["risk_indicator"])
             if data.get("risk_indicator")
@@ -92,12 +97,12 @@ class BuildingService:
 
     def update_building(self, building_id: int, data: Dict[str, Any]) -> BuildingModel:
         building = self.session.get(BuildingModel, building_id)
-        
+
         if not building:
             raise NotFoundError("building", building_id)
-        
+
         if "owner_id" in data:
-             raise ValidationError("owner_id cannot be updated")
+            raise ValidationError("owner_id cannot be updated")
 
         if "city_id" in data and data["city_id"] is not None:
             city_id = int(data["city_id"])

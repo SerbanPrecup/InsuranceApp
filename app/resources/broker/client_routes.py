@@ -1,8 +1,10 @@
-from flask_smorest import Blueprint
-from flask import request,g
+from flask import g, request
 from flask.views import MethodView
+from flask_smorest import Blueprint
+
 from app.extensions import db
-from app.schemas import PlainClientSchema, ClientSchema, ClientCreateSchema, ClientUpdateSchema
+from app.schemas import (ClientCreateSchema, ClientSchema, ClientUpdateSchema,
+                         PlainClientSchema)
 from app.services import ClientService
 
 blp = Blueprint(
@@ -11,6 +13,7 @@ blp = Blueprint(
     url_prefix="/api/brokers",
     description="Broker - Clients endpoints",
 )
+
 
 @blp.route("/clients")
 class ClientsCollection(MethodView):
@@ -42,6 +45,7 @@ class ClientsCollection(MethodView):
         service = ClientService(db.session)
         return service.create_client(payload)
 
+
 @blp.route("/clients/<int:client_id>")
 class ClientItem(MethodView):
     @blp.response(200, ClientSchema)
@@ -53,4 +57,4 @@ class ClientItem(MethodView):
     @blp.response(200, PlainClientSchema)
     def put(self, payload, client_id: int):
         service = ClientService(db.session)
-        return service.update_client(client_id,payload)
+        return service.update_client(client_id, payload)
