@@ -8,12 +8,15 @@ from .utils.errors import register_error_handlers
 from .utils.logging import configure_logging
 
 
-def create_app():
+def create_app(test_config: dict | None = None):
     load_dotenv()
 
     app = Flask(__name__)
     configure_logging()
     app.config.from_object(Config)
+
+    if test_config:
+        app.config.update(test_config)
 
     db.init_app(app)
     migrate.init_app(app, db)

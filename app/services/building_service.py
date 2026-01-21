@@ -87,22 +87,40 @@ class BuildingService:
             extra={"client_id": client_id, "city_id": data.get("city_id")},
         )
 
+        errors = {}
+
+        insured_value = data.get("insured_value")
+        if insured_value is not None:
+            try:
+                insured_value = float(insured_value)
+                data["insured_value"] = insured_value
+            except (ValueError, TypeError):
+                errors["insured_value"] = "Insured value must be a number"
+                insured_value = None
+
         client = self.session.get(ClientModel, client_id)
         if not client:
-            logger.warning(
-                "Client not found when creating building",
-                extra={"client_id": client_id},
-            )
             raise NotFoundError("client", client_id)
 
-        city_id = data["city_id"]
-        city = self.session.get(CityModel, city_id)
+        city_id = data.get("city_id")
+        city = self.session.get(CityModel, city_id) if city_id is not None else None
         if not city:
-            logger.warning(
-                "City not found when creating building",
-                extra={"client_id": client_id, "city_id": city_id},
-            )
-            raise NotFoundError("city", city_id)
+            errors["city_id"] = "City not found"
+
+        if not data.get("street") or not str(data["street"]).strip():
+            errors["street"] = "Street is required"
+        if not data.get("number") or not str(data["number"]).strip():
+            errors["number"] = "Number is required"
+        if not data.get("building_type"):
+            errors["building_type"] = "Building type is required"
+        if insured_value is None:
+            if "insured_value" not in errors:
+                errors["insured_value"] = "Insured value is required"
+        elif insured_value < 0:
+            errors["insured_value"] = "Insured value must be >= 0"
+
+        if errors:
+            raise ValidationError(errors)
 
         risk_indicator = (
             RiskIndicator(data["risk_indicator"])
@@ -112,14 +130,15 @@ class BuildingService:
 
         building = BuildingModel()
         building.owner_id = client_id
-        building.city_id = city_id
+        if city_id:
+            building.city_id = city_id
         building.street = data["street"]
         building.number = data["number"]
         building.construction_year = data.get("construction_year")
         building.building_type = BuildingType(data["building_type"])
         building.floors = data.get("floors")
         building.surface_area = data.get("surface_area")
-        building.insured_value = data["insured_value"]
+        building.insured_value = insured_value
         building.risk_indicator = risk_indicator
 
         self.session.add(building)
@@ -132,7 +151,7 @@ class BuildingService:
                 extra={"client_id": client_id, "city_id": city_id},
                 exc_info=e,
             )
-            raise ValidationError("invalid building data") from e
+            raise ValidationError({"db": "invalid building data"}) from e
 
         self.session.refresh(building)
         logger.info(
@@ -149,58 +168,52 @@ class BuildingService:
         logger.info("Updating building", extra={"building_id": building_id})
 
         building = self.session.get(BuildingModel, building_id)
-
-        if not building:
-            logger.warning(
-                "Building not found for update", extra={"building_id": building_id}
-            )
+        if building is None:
             raise NotFoundError("building", building_id)
 
+        errors = {}
+
         if "owner_id" in data:
-            logger.warning(
-                "Attempt to update immutable field owner_id",
-                extra={"building_id": building_id},
-            )
-            raise ValidationError("owner_id cannot be updated")
+            errors["owner_id"] = "owner_id cannot be updated"
 
         if "city_id" in data and data["city_id"] is not None:
             city_id = int(data["city_id"])
             city = self.session.get(CityModel, city_id)
             if not city:
-                logger.warning(
-                    "City not found when updating building",
-                    extra={"building_id": building_id, "city_id": city_id},
-                )
-                raise NotFoundError("city", city_id)
-            building.city_id = city_id
+                errors["city_id"] = "City not found"
 
+        if "insured_value" in data and data["insured_value"] is not None:
+            try:
+                insured_value = float(data["insured_value"])
+                data["insured_value"] = insured_value
+                if insured_value < 0:
+                    errors["insured_value"] = "Insured value must be >= 0"
+            except (ValueError, TypeError):
+                errors["insured_value"] = "Insured value must be a number"
+
+        if errors:
+            raise ValidationError(errors)
+
+        if "city_id" in data and data["city_id"] is not None:
+            building.city_id = int(data["city_id"])
         if "building_type" in data and data["building_type"] is not None:
             building.building_type = BuildingType(data["building_type"])
-
         if "risk_indicator" in data:
             building.risk_indicator = (
                 RiskIndicator(data["risk_indicator"])
                 if data.get("risk_indicator")
                 else None
             )
-
         if "street" in data and data["street"] is not None:
             building.street = data["street"].strip()
-
         if "number" in data and data["number"] is not None:
             building.number = data["number"].strip()
-
         if "construction_year" in data:
             building.construction_year = data.get("construction_year")
-
         if "floors" in data:
             building.floors = data.get("floors")
-
         if "surface_area" in data:
             building.surface_area = data.get("surface_area")
-
-        if "insured_value" in data and data["insured_value"] is not None:
-            building.insured_value = data["insured_value"]
 
         try:
             self.session.commit()
@@ -211,7 +224,7 @@ class BuildingService:
                 extra={"building_id": building_id},
                 exc_info=e,
             )
-            raise ValidationError("invalid update data") from e
+            raise ValidationError({"db": "invalid update data"}) from e
 
         self.session.refresh(building)
         logger.info("Building updated", extra={"building_id": building.id})

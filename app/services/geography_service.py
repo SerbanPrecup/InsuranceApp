@@ -1,12 +1,13 @@
 import logging
 from typing import Union
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.scoping import scoped_session
 
 from app.models import CityModel, CountryModel, CountyModel
-from app.services.errors import NotFoundError
+from app.services.errors import NotFoundError, ValidationError
+
 
 logger = logging.getLogger(__name__)
 
@@ -15,15 +16,33 @@ class GeographyService:
     def __init__(self, session: Union[Session, scoped_session]):
         self.session = session
 
-    def list_countries(self):
-        logger.debug("Listing countries")
-        stmt = select(CountryModel).order_by(CountryModel.name.asc())
+    def list_countries(self, page: int = 1, page_size: int = 100):
+        if page < 1:
+            raise ValidationError("page must be >= 1")
+        if page_size < 1 or page_size > 200:
+            raise ValidationError("page_size must be between 1 and 200")
+        logger.debug("Listing countries", extra={"page": page, "page_size": page_size})
+        count_stmt = select(func.count()).select_from(CountryModel)
+        total = self.session.execute(count_stmt).scalar_one()
+        stmt = (
+            select(CountryModel)
+            .order_by(CountryModel.name.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
         items = self.session.execute(stmt).scalars().all()
-        logger.info("List countries completed", extra={"count": len(items)})
-        return list(items)
+        logger.info(
+            "List countries completed", extra={"count": len(items), "page": page}
+        )
+        return items, total
 
-    def list_counties_by_country(self, country_id: int):
-        logger.debug("Listing counties by country", extra={"country_id": country_id})
+    def list_counties_by_country(
+        self, country_id: int, page: int = 1, page_size: int = 100
+    ):
+        logger.debug(
+            "Listing counties by country",
+            extra={"country_id": country_id, "page": page, "page_size": page_size},
+        )
 
         country = self.session.get(CountryModel, country_id)
         if not country:
@@ -33,20 +52,38 @@ class GeographyService:
             )
             raise NotFoundError("country", country_id)
 
+        if page < 1:
+            raise ValidationError("page must be >= 1")
+        if page_size < 1 or page_size > 200:
+            raise ValidationError("page_size must be between 1 and 200")
+
+        count_stmt = (
+            select(func.count())
+            .select_from(CountyModel)
+            .where(CountyModel.country_id == country_id)
+        )
+        total = self.session.execute(count_stmt).scalar_one()
         stmt = (
             select(CountyModel)
             .where(CountyModel.country_id == country_id)
             .order_by(CountyModel.name.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
         items = self.session.execute(stmt).scalars().all()
         logger.info(
             "List counties completed",
-            extra={"country_id": country_id, "count": len(items)},
+            extra={"country_id": country_id, "count": len(items), "page": page},
         )
-        return list(items)
+        return items, total
 
-    def list_cities_by_county(self, county_id: int):
-        logger.debug("Listing cities by county", extra={"county_id": county_id})
+    def list_cities_by_county(
+        self, county_id: int, page: int = 1, page_size: int = 100
+    ):
+        logger.debug(
+            "Listing cities by county",
+            extra={"county_id": county_id, "page": page, "page_size": page_size},
+        )
 
         county = self.session.get(CountyModel, county_id)
         if not county:
@@ -55,14 +92,27 @@ class GeographyService:
             )
             raise NotFoundError("county", county_id)
 
+        if page < 1:
+            raise ValidationError("page must be >= 1")
+        if page_size < 1 or page_size > 200:
+            raise ValidationError("page_size must be between 1 and 200")
+
+        count_stmt = (
+            select(func.count())
+            .select_from(CityModel)
+            .where(CityModel.county_id == county_id)
+        )
+        total = self.session.execute(count_stmt).scalar_one()
         stmt = (
             select(CityModel)
             .where(CityModel.county_id == county_id)
             .order_by(CityModel.name.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
         items = self.session.execute(stmt).scalars().all()
         logger.info(
             "List cities completed",
-            extra={"county_id": county_id, "count": len(items)},
+            extra={"county_id": county_id, "count": len(items), "page": page},
         )
-        return list(items)
+        return items, total

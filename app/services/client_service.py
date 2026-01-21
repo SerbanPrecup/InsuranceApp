@@ -93,6 +93,41 @@ class ClientService:
             },
         )
 
+        errors = {}
+        if not data.get("client_type"):
+            errors["client_type"] = "Client type is required"
+        if not data.get("name") or not data["name"].strip():
+            errors["name"] = "Name is required"
+        if not data.get("identifier") or not data["identifier"].strip():
+            errors["identifier"] = "Identifier is required"
+
+        if data.get("identifier"):
+            ident = data["identifier"].strip()
+            existing = self.session.execute(
+                select(ClientModel).where(ClientModel.identifier == ident)
+            ).scalar_one_or_none()
+            if existing:
+                raise ConflictError("identifier", "Identifier already exists")
+        if data.get("email"):
+            email = data["email"].strip()
+            if email:
+                existing = self.session.execute(
+                    select(ClientModel).where(ClientModel.email == email)
+                ).scalar_one_or_none()
+                if existing:
+                    raise ConflictError("email", "Email already exists")
+        if data.get("phone"):
+            phone = data["phone"].strip()
+            if phone:
+                existing = self.session.execute(
+                    select(ClientModel).where(ClientModel.phone == phone)
+                ).scalar_one_or_none()
+                if existing:
+                    raise ConflictError("phone", "Phone already exists")
+
+        if errors:
+            raise ValidationError(errors)
+
         client = ClientModel()
         client.client_type = ClientType(data["client_type"])
         client.name = data["name"].strip()
@@ -111,19 +146,19 @@ class ClientService:
             logger.warning(
                 "Client creation conflict",
                 extra={
-                    "identifier_suffix": raw_identifier[-4:]
-                    if raw_identifier
-                    else None,
+                    "identifier_suffix": (
+                        raw_identifier[-4:] if raw_identifier else None
+                    ),
                     "error_message": msg,
                 },
             )
 
             if "identifier" in msg:
-                raise ConflictError("identifier", "identifier already exists") from e
-            elif "email" in msg:
-                raise ConflictError("email", "email already exists") from e
-            elif "phone" in msg:
-                raise ConflictError("phone", "phone already exists") from e
+                raise ConflictError("identifier", "Identifier already exists") from e
+            if "email" in msg:
+                raise ConflictError("email", "Email already exists") from e
+            if "phone" in msg:
+                raise ConflictError("phone", "Phone already exists") from e
             raise ConflictError("client", "unique constraint violated") from e
         self.session.refresh(client)
         logger.info("Client created", extra={"client_id": client.id})
@@ -139,24 +174,42 @@ class ClientService:
             )
             raise NotFoundError("client", client_id)
 
+        errors = {}
         if "identifier" in data:
-            raise ValidationError("identifier cannot be updated")
-
+            errors["identifier"] = "Identifier cannot be updated"
         if "client_type" in data:
-            raise ValidationError("client_type cannot be updated")
-
+            errors["client_type"] = "Client type cannot be updated"
         if "name" in data and data["name"] is not None:
             name = data["name"].strip()
             if not name:
-                raise ValidationError("name cannot be empty")
-            client.name = name
+                errors["name"] = "Name cannot be empty"
+        if "email" in data:
+            new_email = (data.get("email") or "").strip() or None
+            if new_email:
+                stmt_email = select(ClientModel).where(
+                    ClientModel.email == new_email, ClientModel.id != client_id
+                )
+                existing = self.session.execute(stmt_email).scalar_one_or_none()
+                if existing:
+                    errors["email"] = "Email already exists"
+        if "phone" in data:
+            new_phone = (data.get("phone") or "").strip() or None
+            if new_phone:
+                stmt_phone = select(ClientModel).where(
+                    ClientModel.phone == new_phone, ClientModel.id != client_id
+                )
+                existing = self.session.execute(stmt_phone).scalar_one_or_none()
+                if existing:
+                    errors["phone"] = "Phone already exists"
+        if errors:
+            raise ValidationError(errors)
 
+        if "name" in data and data["name"] is not None:
+            client.name = data["name"].strip()
         if "email" in data:
             client.email = (data.get("email") or "").strip() or None
-
         if "phone" in data:
             client.phone = (data.get("phone") or "").strip() or None
-
         if "address" in data:
             client.address = (data.get("address") or "").strip() or None
 
@@ -171,8 +224,15 @@ class ClientService:
                 extra={"client_id": client_id, "error_message": msg},
             )
 
+            conflict_errors = {}
             if "identifier" in msg:
-                raise ConflictError("identifier", "identifier already exists") from e
+                conflict_errors["identifier"] = "Identifier already exists"
+            if "email" in msg:
+                conflict_errors["email"] = "Email already exists"
+            if "phone" in msg:
+                conflict_errors["phone"] = "Phone already exists"
+            if conflict_errors:
+                raise ValidationError(conflict_errors) from e
             raise ConflictError("client", "unique constraint violated") from e
 
         self.session.refresh(client)

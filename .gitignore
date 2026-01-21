@@ -20,3 +20,5 @@ migrations/__pycache__/
 Thumbs.db
 
 logs/
+
+.coverage

@@ -6,7 +6,10 @@ from app.services.errors import ConflictError, NotFoundError, ValidationError
 def register_error_handlers(app):
     @app.errorhandler(ValidationError)
     def handle_validation_error(e):
-        payload = {"message": str(e)}
+        if hasattr(e, "errors") and e.errors:
+            payload = {"errors": e.errors}
+        else:
+            payload = {"message": str(e)}
         return jsonify(payload), 400
 
     @app.errorhandler(NotFoundError)
