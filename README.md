@@ -46,9 +46,7 @@ pip install -r requirements.txt
 
 ## Database
 
-By default, the app uses SQLite at instance/dev.db. You can set DATABASE_URL to use another database.
-
-PostgreSQL is available via Docker Compose. The default credentials are in docker-compose.yml.
+The app uses PostgreSQL via Docker Compose. The default credentials are in docker-compose.yml.
 
 ```
 docker compose up -d
