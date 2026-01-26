@@ -5,18 +5,20 @@ build-job:
 
 test:
   stage: test
+  image: python:3.11-slim
+  services:
+    - name: postgres:15
+      alias: postgres
   variables:
     POSTGRES_USER: insurance_user
     POSTGRES_PASSWORD: insurance_pass
-    DATABASE_URL: postgresql+psycopg2://insurance_user:insurance_pass@localhost:5432/insurance_test
+    POSTGRES_DB: insurance_test
+    DATABASE_URL: postgresql+psycopg2://insurance_user:insurance_pass@postgres:5432/insurance_test
   before_script:
-    - docker compose up -d
     - python -m pip install -r requirements.txt
-    - docker exec insurance_postgres pg_isready -U $env:POSTGRES_USER | Out-Null
+    - sleep 5
   script:
     - python -m pytest --cov=app
-  after_script:
-    - docker compose down -v
 deploy-prod:
   stage: deploy
   script:
