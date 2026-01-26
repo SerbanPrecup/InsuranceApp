@@ -73,7 +73,7 @@ def test_update_client_duplicate_email(db_session):
         "identifier": "ID5",
         "email": "z@w.com",
     }
-    c1 = svc.create_client(payload1)
+    svc.create_client(payload1)
     c2 = svc.create_client(payload2)
     with pytest.raises(Exception):
         svc.update_client(c2.id, {"email": "x@y.com"})

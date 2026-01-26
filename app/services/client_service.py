@@ -13,6 +13,10 @@ from app.services.errors import ConflictError, NotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
 
+IDENTIFIER_EXISTS_ERROR = "Identifier already exists"
+EMAIL_EXISTS_ERROR = "Email already exists"
+PHONE_EXISTS_ERROR = "Phone already exists"
+
 
 class ClientService:
     def __init__(self, session: Union[Session, scoped_session]):
@@ -25,10 +29,7 @@ class ClientService:
         page: int = 1,
         page_size: int = 20,
     ) -> Tuple[Sequence[ClientModel], int]:
-        if page < 1:
-            raise ValidationError("page must be >= 1")
-        if page_size < 1 or page_size > 100:
-            raise ValidationError("page_size must be between 1 and 100")
+        self._validate_pagination(page, page_size)
 
         logger.debug(
             "Searching clients",
@@ -40,18 +41,7 @@ class ClientService:
             },
         )
 
-        stmt = select(ClientModel)
-        count_stmt = select(func.count()).select_from(ClientModel)
-
-        if identifier and identifier.strip():
-            ident = identifier.strip()
-            stmt = stmt.where(ClientModel.identifier == ident)
-            count_stmt = count_stmt.where(ClientModel.identifier == ident)
-
-        if name and name.strip():
-            name = name.strip()
-            stmt = stmt.where(ClientModel.name.ilike(f"%{name}%"))
-            count_stmt = count_stmt.where(ClientModel.name.ilike(f"%{name}%"))
+        stmt, count_stmt = self._build_search_statements(name, identifier)
 
         total = self.session.execute(count_stmt).scalar_one()
 
@@ -69,6 +59,41 @@ class ClientService:
         )
 
         return items, total
+
+    def _validate_pagination(self, page: int, page_size: int) -> None:
+        if page < 1:
+            raise ValidationError("page must be >= 1")
+        if page_size < 1 or page_size > 100:
+            raise ValidationError("page_size must be between 1 and 100")
+
+    def _build_search_statements(
+        self, name: Optional[str], identifier: Optional[str]
+    ) -> Tuple[Any, Any]:
+        stmt = select(ClientModel)
+        count_stmt = select(func.count()).select_from(ClientModel)
+
+        stmt, count_stmt = self._apply_identifier_filter(stmt, count_stmt, identifier)
+        stmt, count_stmt = self._apply_name_filter(stmt, count_stmt, name)
+
+        return stmt, count_stmt
+
+    def _apply_identifier_filter(
+        self, stmt: Any, count_stmt: Any, identifier: Optional[str]
+    ) -> Tuple[Any, Any]:
+        if identifier and identifier.strip():
+            ident = identifier.strip()
+            stmt = stmt.where(ClientModel.identifier == ident)
+            count_stmt = count_stmt.where(ClientModel.identifier == ident)
+        return stmt, count_stmt
+
+    def _apply_name_filter(
+        self, stmt: Any, count_stmt: Any, name: Optional[str]
+    ) -> Tuple[Any, Any]:
+        if name and name.strip():
+            cleaned_name = name.strip()
+            stmt = stmt.where(ClientModel.name.ilike(f"%{cleaned_name}%"))
+            count_stmt = count_stmt.where(ClientModel.name.ilike(f"%{cleaned_name}%"))
+        return stmt, count_stmt
 
     def get_client_by_id(self, client_id: int) -> ClientModel:
         stmt = (
@@ -93,79 +118,45 @@ class ClientService:
             },
         )
 
-        errors = {}
-        if not data.get("client_type"):
-            errors["client_type"] = "Client type is required"
-        if not data.get("name") or not data["name"].strip():
-            errors["name"] = "Name is required"
-        if not data.get("identifier") or not data["identifier"].strip():
-            errors["identifier"] = "Identifier is required"
-
-        if data.get("identifier"):
-            ident = data["identifier"].strip()
-            existing = self.session.execute(
-                select(ClientModel).where(ClientModel.identifier == ident)
-            ).scalar_one_or_none()
-            if existing:
-                raise ConflictError("identifier", "Identifier already exists")
-        if data.get("email"):
-            email = data["email"].strip()
-            if email:
-                existing = self.session.execute(
-                    select(ClientModel).where(ClientModel.email == email)
-                ).scalar_one_or_none()
-                if existing:
-                    raise ConflictError("email", "Email already exists")
-        if data.get("phone"):
-            phone = data["phone"].strip()
-            if phone:
-                existing = self.session.execute(
-                    select(ClientModel).where(ClientModel.phone == phone)
-                ).scalar_one_or_none()
-                if existing:
-                    raise ConflictError("phone", "Phone already exists")
+        errors = self._validate_create_data(data)
+        self._validate_unique_fields_on_create(data)
 
         if errors:
             raise ValidationError(errors)
 
-        client = ClientModel()
-        client.client_type = ClientType(data["client_type"])
-        client.name = data["name"].strip()
-        client.identifier = data["identifier"].strip()
-        client.email = (data.get("email") or "").strip() or None
-        client.phone = (data.get("phone") or "").strip() or None
-        client.address = (data.get("address") or "").strip() or None
+        client = self._build_client(data)
         self.session.add(client)
 
         try:
             self.session.commit()
         except IntegrityError as e:
             self.session.rollback()
-            msg = str(e.orig).lower() if e.orig else str(e).lower()
-
-            logger.warning(
-                "Client creation conflict",
-                extra={
-                    "identifier_suffix": (
-                        raw_identifier[-4:] if raw_identifier else None
-                    ),
-                    "error_message": msg,
-                },
-            )
-
-            if "identifier" in msg:
-                raise ConflictError("identifier", "Identifier already exists") from e
-            if "email" in msg:
-                raise ConflictError("email", "Email already exists") from e
-            if "phone" in msg:
-                raise ConflictError("phone", "Phone already exists") from e
-            raise ConflictError("client", "unique constraint violated") from e
+            self._handle_create_integrity_error(e, raw_identifier)
         self.session.refresh(client)
         logger.info("Client created", extra={"client_id": client.id})
         return client
 
     def update_client(self, client_id: int, data: Dict[str, Any]) -> ClientModel:
         logger.info("Updating client", extra={"client_id": client_id})
+        client = self._get_client_for_update_or_raise(client_id)
+
+        errors = self._validate_update_data(client_id, data)
+        if errors:
+            raise ValidationError(errors)
+
+        self._apply_update_data(client, data)
+
+        try:
+            self.session.commit()
+        except IntegrityError as e:
+            self.session.rollback()
+            self._handle_update_integrity_error(e, client_id)
+
+        self.session.refresh(client)
+        logger.info("Client updated", extra={"client_id": client.id})
+        return client
+
+    def _get_client_for_update_or_raise(self, client_id: int) -> ClientModel:
         stmt = select(ClientModel).where(ClientModel.id == client_id)
         client = self.session.execute(stmt).scalar_one_or_none()
         if not client:
@@ -173,8 +164,47 @@ class ClientService:
                 "Client not found for update", extra={"client_id": client_id}
             )
             raise NotFoundError("client", client_id)
+        return client
 
-        errors = {}
+    def _validate_create_data(self, data: Dict[str, Any]) -> Dict[str, str]:
+        errors: Dict[str, str] = {}
+        if not data.get("client_type"):
+            errors["client_type"] = "Client type is required"
+        if not data.get("name") or not data["name"].strip():
+            errors["name"] = "Name is required"
+        if not data.get("identifier") or not data["identifier"].strip():
+            errors["identifier"] = "Identifier is required"
+        return errors
+
+    def _validate_unique_fields_on_create(self, data: Dict[str, Any]) -> None:
+        if data.get("identifier"):
+            ident = data["identifier"].strip()
+            existing = self.session.execute(
+                select(ClientModel).where(ClientModel.identifier == ident)
+            ).scalar_one_or_none()
+            if existing:
+                raise ConflictError("identifier", IDENTIFIER_EXISTS_ERROR)
+        if data.get("email"):
+            email = data["email"].strip()
+            if email:
+                existing = self.session.execute(
+                    select(ClientModel).where(ClientModel.email == email)
+                ).scalar_one_or_none()
+                if existing:
+                    raise ConflictError("email", EMAIL_EXISTS_ERROR)
+        if data.get("phone"):
+            phone = data["phone"].strip()
+            if phone:
+                existing = self.session.execute(
+                    select(ClientModel).where(ClientModel.phone == phone)
+                ).scalar_one_or_none()
+                if existing:
+                    raise ConflictError("phone", PHONE_EXISTS_ERROR)
+
+    def _validate_update_data(
+        self, client_id: int, data: Dict[str, Any]
+    ) -> Dict[str, str]:
+        errors: Dict[str, str] = {}
         if "identifier" in data:
             errors["identifier"] = "Identifier cannot be updated"
         if "client_type" in data:
@@ -183,27 +213,29 @@ class ClientService:
             name = data["name"].strip()
             if not name:
                 errors["name"] = "Name cannot be empty"
-        if "email" in data:
-            new_email = (data.get("email") or "").strip() or None
-            if new_email:
-                stmt_email = select(ClientModel).where(
-                    ClientModel.email == new_email, ClientModel.id != client_id
-                )
-                existing = self.session.execute(stmt_email).scalar_one_or_none()
-                if existing:
-                    errors["email"] = "Email already exists"
-        if "phone" in data:
-            new_phone = (data.get("phone") or "").strip() or None
-            if new_phone:
-                stmt_phone = select(ClientModel).where(
-                    ClientModel.phone == new_phone, ClientModel.id != client_id
-                )
-                existing = self.session.execute(stmt_phone).scalar_one_or_none()
-                if existing:
-                    errors["phone"] = "Phone already exists"
-        if errors:
-            raise ValidationError(errors)
+        self._validate_unique_contact_on_update(client_id, data, errors)
+        return errors
 
+    def _validate_unique_contact_on_update(
+        self,
+        client_id: int,
+        data: Dict[str, Any],
+        errors: Dict[str, str],
+    ) -> None:
+        contact_fields = (
+            ("email", EMAIL_EXISTS_ERROR),
+            ("phone", PHONE_EXISTS_ERROR),
+        )
+        for field_name, error_message in contact_fields:
+            self._check_unique_contact_field(
+                client_id=client_id,
+                data=data,
+                field_name=field_name,
+                error_message=error_message,
+                errors=errors,
+            )
+
+    def _apply_update_data(self, client: ClientModel, data: Dict[str, Any]) -> None:
         if "name" in data and data["name"] is not None:
             client.name = data["name"].strip()
         if "email" in data:
@@ -213,28 +245,80 @@ class ClientService:
         if "address" in data:
             client.address = (data.get("address") or "").strip() or None
 
-        try:
-            self.session.commit()
-        except IntegrityError as e:
-            self.session.rollback()
-            msg = str(e.orig).lower() if e.orig else str(e).lower()
-
-            logger.warning(
-                "Client update conflict",
-                extra={"client_id": client_id, "error_message": msg},
-            )
-
-            conflict_errors = {}
-            if "identifier" in msg:
-                conflict_errors["identifier"] = "Identifier already exists"
-            if "email" in msg:
-                conflict_errors["email"] = "Email already exists"
-            if "phone" in msg:
-                conflict_errors["phone"] = "Phone already exists"
-            if conflict_errors:
-                raise ValidationError(conflict_errors) from e
-            raise ConflictError("client", "unique constraint violated") from e
-
-        self.session.refresh(client)
-        logger.info("Client updated", extra={"client_id": client.id})
+    def _build_client(self, data: Dict[str, Any]) -> ClientModel:
+        client = ClientModel()
+        client.client_type = ClientType(data["client_type"])
+        client.name = data["name"].strip()
+        client.identifier = data["identifier"].strip()
+        client.email = (data.get("email") or "").strip() or None
+        client.phone = (data.get("phone") or "").strip() or None
+        client.address = (data.get("address") or "").strip() or None
         return client
+
+    def _handle_create_integrity_error(
+        self, error: IntegrityError, raw_identifier: str
+    ) -> None:
+        msg = str(error.orig).lower() if error.orig else str(error).lower()
+
+        logger.warning(
+            "Client creation conflict",
+            extra={
+                "identifier_suffix": raw_identifier[-4:] if raw_identifier else None,
+                "error_message": msg,
+            },
+        )
+
+        self._raise_conflict_from_message(msg, error, as_validation=False)
+
+    def _handle_update_integrity_error(
+        self, error: IntegrityError, client_id: int
+    ) -> None:
+        msg = str(error.orig).lower() if error.orig else str(error).lower()
+
+        logger.warning(
+            "Client update conflict",
+            extra={"client_id": client_id, "error_message": msg},
+        )
+
+        self._raise_conflict_from_message(msg, error, as_validation=True)
+
+    def _raise_conflict_from_message(
+        self, msg: str, error: IntegrityError, as_validation: bool
+    ) -> None:
+        conflict_errors = self._extract_conflict_errors(msg)
+
+        if conflict_errors and as_validation:
+            raise ValidationError(conflict_errors) from error
+
+        for field_name, error_message in conflict_errors.items():
+            raise ConflictError(field_name, error_message) from error
+
+        raise ConflictError("client", "unique constraint violated") from error
+
+    def _check_unique_contact_field(
+        self,
+        client_id: int,
+        data: Dict[str, Any],
+        field_name: str,
+        error_message: str,
+        errors: Dict[str, str],
+    ) -> None:
+        if field_name not in data:
+            return
+        value = (data.get(field_name) or "").strip() or None
+        if not value:
+            return
+        stmt = select(ClientModel).where(
+            getattr(ClientModel, field_name) == value, ClientModel.id != client_id
+        )
+        existing = self.session.execute(stmt).scalar_one_or_none()
+        if existing:
+            errors[field_name] = error_message
+
+    def _extract_conflict_errors(self, msg: str) -> Dict[str, str]:
+        conflict_map = {
+            "identifier": IDENTIFIER_EXISTS_ERROR,
+            "email": EMAIL_EXISTS_ERROR,
+            "phone": PHONE_EXISTS_ERROR,
+        }
+        return {key: value for key, value in conflict_map.items() if key in msg}

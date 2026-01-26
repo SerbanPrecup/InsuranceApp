@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dotenv import load_dotenv
 from sqlalchemy import select
 
 from app import create_app
@@ -19,6 +20,7 @@ DATA = {
 
 
 def seed() -> None:
+    load_dotenv()
     app = create_app()
 
     with app.app_context():

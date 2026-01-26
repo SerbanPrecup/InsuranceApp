@@ -11,6 +11,9 @@ from app.services.errors import NotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
 
+PAGE_MIN_ERROR = "page must be >= 1"
+PAGE_SIZE_RANGE_ERROR = "page_size must be between 1 and 200"
+
 
 class GeographyService:
     def __init__(self, session: Union[Session, scoped_session]):
@@ -18,9 +21,9 @@ class GeographyService:
 
     def list_countries(self, page: int = 1, page_size: int = 100):
         if page < 1:
-            raise ValidationError("page must be >= 1")
+            raise ValidationError(PAGE_MIN_ERROR)
         if page_size < 1 or page_size > 200:
-            raise ValidationError("page_size must be between 1 and 200")
+            raise ValidationError(PAGE_SIZE_RANGE_ERROR)
         logger.debug("Listing countries", extra={"page": page, "page_size": page_size})
         count_stmt = select(func.count()).select_from(CountryModel)
         total = self.session.execute(count_stmt).scalar_one()
@@ -53,9 +56,9 @@ class GeographyService:
             raise NotFoundError("country", country_id)
 
         if page < 1:
-            raise ValidationError("page must be >= 1")
+            raise ValidationError(PAGE_MIN_ERROR)
         if page_size < 1 or page_size > 200:
-            raise ValidationError("page_size must be between 1 and 200")
+            raise ValidationError(PAGE_SIZE_RANGE_ERROR)
 
         count_stmt = (
             select(func.count())
@@ -93,9 +96,9 @@ class GeographyService:
             raise NotFoundError("county", county_id)
 
         if page < 1:
-            raise ValidationError("page must be >= 1")
+            raise ValidationError(PAGE_MIN_ERROR)
         if page_size < 1 or page_size > 200:
-            raise ValidationError("page_size must be between 1 and 200")
+            raise ValidationError(PAGE_SIZE_RANGE_ERROR)
 
         count_stmt = (
             select(func.count())

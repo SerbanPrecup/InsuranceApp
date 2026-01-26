@@ -70,16 +70,22 @@ Linux/macOS example:
 export DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
 ```
 
-Optional seed for geography data:
+Optional seed for geography data (loads .env automatically):
 
 ```
-python scripts/seed_geography.py
+python -m scripts.seed_geography
 ```
 
 ## Run the app
 
 ```
 python run.py
+```
+
+If you want to be explicit with the .env file when using the Flask CLI:
+
+```
+flask --env-file .env --app run run
 ```
 
 The API will be available at http://localhost:5000.
