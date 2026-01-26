@@ -117,6 +117,14 @@ Run all tests with coverage:
 pytest --cov=app
 ```
 
+Tests use `.env.test` and a separate PostgreSQL database (default: `insurance_test`).
+If the test database doesn't exist, it will be created automatically when tests start.
+Make sure the Postgres container is running:
+
+```
+docker compose up -d
+```
+
 ## Notes
 
 - This sprint does not include policies, brokers, or admin features.
