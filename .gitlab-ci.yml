@@ -7,7 +7,6 @@ test:
   stage: test
   variables:
     POSTGRES_USER: insurance_user
-<<<<<<< HEAD
     POSTGRES_PASSWORD: insurance_pass
     DATABASE_URL: postgresql+psycopg2://insurance_user:insurance_pass@localhost:5432/insurance_test
   before_script:
@@ -18,20 +17,6 @@ test:
     - python -m pytest --cov=app
   after_script:
     - docker compose down -v
-
-=======
-    POSTGRES_PASSWORD: insurance_password
-    DATABASE_URL: postgresql+psycopg2://insurance_user:insurance_password@db:5432/insurance_test
-  before_script:
-    - apt-get update
-    - apt-get install -y postgresql-client
-    - pip install -r requirements.txt
-    - pg_isready -h db -U $POSTGRES_USER
-  script:
-    - pytest --cov=app
-  after_script:
-    - echo "Tests completed."
->>>>>>> 7572d4500719a8e6cf8e9b164b0dcb00615bca03
 deploy-prod:
   stage: deploy
   script:
