@@ -1,6 +1,7 @@
 import os
 import sys
 import pytest
+from dotenv import load_dotenv
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
@@ -12,10 +13,10 @@ from app.extensions import db as _db
 
 @pytest.fixture(scope="session")
 def app():
-    database_url = os.getenv(
-        "DATABASE_URL",
-        "postgresql+psycopg2://insurance_user:insurance_pass@localhost:5432/insurance",
-    )
+    load_dotenv()
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL must be set to run tests")
     test_config = {
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": database_url,

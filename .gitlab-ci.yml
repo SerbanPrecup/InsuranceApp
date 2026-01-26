@@ -12,8 +12,8 @@ test:
   variables:
     POSTGRES_DB: insurance
     POSTGRES_USER: insurance_user
-    POSTGRES_PASSWORD: insurance_pass
-    DATABASE_URL: postgresql+psycopg2://insurance_user:insurance_pass@db:5432/insurance
+    POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+    DATABASE_URL: postgresql+psycopg2://$POSTGRES_USER:$POSTGRES_PASSWORD@db:5432/$POSTGRES_DB
   before_script:
     - pip install -r requirements.txt
   script:

@@ -46,28 +46,28 @@ pip install -r requirements.txt
 
 ## Database
 
-The app uses PostgreSQL via Docker Compose. The default credentials are in docker-compose.yml.
+The app uses PostgreSQL via Docker Compose. Provide the connection string via the `DATABASE_URL` environment variable.
 
 ```
 docker compose up -d
 ```
 
-Example DATABASE_URL for Postgres:
+Example DATABASE_URL for Postgres (use your own credentials):
 
 ```
-postgresql://insurance_user:insurance_pass@localhost:5432/insurance
+postgresql://<user>:<password>@localhost:5432/insurance
 ```
 
 Windows PowerShell example:
 
 ```
-$env:DATABASE_URL="postgresql://insurance_user:insurance_pass@localhost:5432/insurance"
+$env:DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
 ```
 
 Linux/macOS example:
 
 ```
-export DATABASE_URL="postgresql://insurance_user:insurance_pass@localhost:5432/insurance"
+export DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
 ```
 
 Optional seed for geography data:
