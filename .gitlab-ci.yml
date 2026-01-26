@@ -10,7 +10,7 @@ test:
     - name: postgres:16
       alias: db
   variables:
-    POSTGRES_DB: insurance
+    POSTGRES_DB: insurance_test
     POSTGRES_USER: insurance_user
     POSTGRES_PASSWORD: $POSTGRES_PASSWORD
     DATABASE_URL: postgresql+psycopg2://$POSTGRES_USER:$POSTGRES_PASSWORD@db:5432/$POSTGRES_DB
