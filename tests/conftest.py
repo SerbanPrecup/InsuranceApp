@@ -15,7 +15,7 @@ from app.extensions import db as _db
 
 @pytest.fixture(scope="session")
 def app():
-    load_dotenv(".env.test", override=True)
+    load_dotenv(".env.test")
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise RuntimeError("DATABASE_URL must be set to run tests")
