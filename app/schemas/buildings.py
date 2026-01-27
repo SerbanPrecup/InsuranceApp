@@ -16,7 +16,8 @@ class PlainBuildingSchema(Schema):
     construction_year = fields.Int(
         allow_none=True, validate=validate.Range(min=1800, max=2026)
     )
-    building_type = fields.Str(required=True, validate=validate.OneOf(BUILDING_TYPES))
+    building_type = fields.Function(lambda obj: obj.building_type.value)
+
     floors = fields.Int(allow_none=True, validate=validate.Range(min=1))
 
     surface_area = fields.Decimal(
@@ -25,8 +26,8 @@ class PlainBuildingSchema(Schema):
     insured_value = fields.Decimal(
         required=True, as_string=False, validate=validate.Range(min=0)
     )
-    risk_indicator = fields.Str(
-        allow_none=True, validate=validate.OneOf(RISK_INDICATORS)
+    risk_indicator = fields.Function(
+        lambda obj: obj.risk_indicator.value if obj.risk_indicator else None
     )
 
 
