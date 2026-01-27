@@ -79,12 +79,6 @@ python -m scripts.seed_geography
 ## Run the app
 
 ```
-python run.py
-```
-
-If you want to be explicit with the .env file when using the Flask CLI:
-
-```
 flask --env-file .env --app run run
 ```
 
