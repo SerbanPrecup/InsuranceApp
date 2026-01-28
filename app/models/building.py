@@ -1,6 +1,6 @@
 import enum
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, List
 
 from sqlalchemy import Enum, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -60,4 +60,9 @@ class BuildingModel(db.Model):
     owner: Mapped["ClientModel"] = relationship(
         "ClientModel", back_populates="buildings"
     )
+
     city: Mapped["CityModel"] = relationship("CityModel", back_populates="buildings")
+
+    policies: Mapped[List["PolicyModel"]] = relationship(
+        "PolicyModel", back_populates="building"
+    )

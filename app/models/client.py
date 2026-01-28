@@ -33,3 +33,7 @@ class ClientModel(db.Model):
     buildings: Mapped[List["BuildingModel"]] = relationship(
         "BuildingModel", back_populates="owner"
     )
+
+    policies: Mapped[List["PolicyModel"]] = relationship(
+        "PolicyModel", back_populates="client"
+    )
