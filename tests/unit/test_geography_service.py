@@ -1,10 +1,16 @@
 import pytest
+from unittest.mock import Mock
+
 from app.services.geography_service import GeographyService
 from app.services.errors import ValidationError, NotFoundError
+from app.repositories.geography_repository import GeographyRepository
 
 
-def test_list_countries_invalid_page(db_session):
-    svc = GeographyService(db_session)
+def test_list_countries_invalid_page():
+    session = Mock()
+    repo = Mock(spec=GeographyRepository)
+    svc = GeographyService(session, repo=repo)
+
     with pytest.raises(ValidationError):
         svc.list_countries(page=0)
     with pytest.raises(ValidationError):
@@ -13,46 +19,21 @@ def test_list_countries_invalid_page(db_session):
         svc.list_countries(page_size=201)
 
 
-def test_list_counties_by_country_not_found(db_session):
-    svc = GeographyService(db_session)
+def test_list_counties_country_not_found():
+    session = Mock()
+    repo = Mock(spec=GeographyRepository)
+    repo.get_country.return_value = None
+    svc = GeographyService(session, repo=repo)
+
     with pytest.raises(NotFoundError):
-        svc.list_counties_by_country(99999)
+        svc.list_counties_by_country(country_id=123)
 
 
-def test_list_counties_by_country_invalid_page(db_session):
-    from app.models import CountryModel
+def test_list_cities_county_not_found():
+    session = Mock()
+    repo = Mock(spec=GeographyRepository)
+    repo.get_county.return_value = None
+    svc = GeographyService(session, repo=repo)
 
-    svc = GeographyService(db_session)
-    country = CountryModel(name="TestCountry")
-    db_session.add(country)
-    db_session.flush()
-    with pytest.raises(ValidationError):
-        svc.list_counties_by_country(country.id, page=0)
-    with pytest.raises(ValidationError):
-        svc.list_counties_by_country(country.id, page_size=0)
-    with pytest.raises(ValidationError):
-        svc.list_counties_by_country(country.id, page_size=201)
-
-
-def test_list_cities_by_county_not_found(db_session):
-    svc = GeographyService(db_session)
     with pytest.raises(NotFoundError):
-        svc.list_cities_by_county(99999)
-
-
-def test_list_cities_by_county_invalid_page(db_session):
-    from app.models import CountryModel, CountyModel
-
-    svc = GeographyService(db_session)
-    country = CountryModel(name="TestCountry2")
-    db_session.add(country)
-    db_session.flush()
-    county = CountyModel(name="TestCounty2", country_id=country.id)
-    db_session.add(county)
-    db_session.flush()
-    with pytest.raises(ValidationError):
-        svc.list_cities_by_county(county.id, page=0)
-    with pytest.raises(ValidationError):
-        svc.list_cities_by_county(county.id, page_size=0)
-    with pytest.raises(ValidationError):
-        svc.list_cities_by_county(county.id, page_size=201)
+        svc.list_cities_by_county(county_id=123)

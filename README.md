@@ -1,7 +1,6 @@
-# jan_2026_Serban-Marian.Precup
 # InsuranceApp Backend (Sprint 1)
 
-This project is a backend for a Romanian insurance company. It covers the Sprint 1 scope: clients, buildings, and geography.
+Backend service for a Romanian insurance company. Sprint 1 covers clients, buildings, and geography.
 
 ## Scope (Sprint 1)
 
@@ -19,21 +18,48 @@ Out of scope for this sprint:
 
 - REST API for brokers
 - Validation with clear error messages
-- Pagination for list endpoints
+- Pagination with response headers
 - Centralized error handling
-- Logging for key actions
+- Logging to console and file
 
 ## Tech Stack
 
-- Python + Flask
-- Flask-Smorest + Marshmallow
+- Python 3.11+
+- Flask + Flask-Smorest
 - SQLAlchemy + Flask-Migrate
+- Marshmallow for validation
 - Pytest for tests
 
 ## Requirements
 
 - Python 3.11+
 - Pip
+- Docker (optional, for local PostgreSQL)
+
+## Configuration
+
+Environment variables:
+- DATABASE_URL (required) – SQLAlchemy connection string
+- LOG_LEVEL (optional, default: INFO)
+- LOG_DIR (optional, default: logs)
+
+Example DATABASE_URL:
+
+```
+postgresql://<user>:<password>@localhost:5432/insurance
+```
+
+Windows PowerShell:
+
+```
+$env:DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
+```
+
+Linux/macOS:
+
+```
+export DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
+```
 
 ## Setup
 
@@ -44,33 +70,17 @@ Out of scope for this sprint:
 pip install -r requirements.txt
 ```
 
-## Database
+## Database (optional Docker)
 
-The app uses PostgreSQL via Docker Compose. Provide the connection string via the `DATABASE_URL` environment variable.
+Start a local PostgreSQL container:
 
 ```
 docker compose up -d
 ```
 
-Example DATABASE_URL for Postgres (use your own credentials):
+## Optional seed for geography
 
-```
-postgresql://<user>:<password>@localhost:5432/insurance
-```
-
-Windows PowerShell example:
-
-```
-$env:DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
-```
-
-Linux/macOS example:
-
-```
-export DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
-```
-
-Optional seed for geography data (loads .env automatically):
+The seed script loads .env automatically:
 
 ```
 python -m scripts.seed_geography
@@ -103,6 +113,17 @@ Geography:
 - GET /api/brokers/countries/{countryId}/counties?page=&page_size=
 - GET /api/brokers/counties/{countyId}/cities?page=&page_size=
 
+## Pagination
+
+List endpoints return these headers:
+- X-Total-Count
+- X-Page
+- X-Page-Size
+
+Defaults:
+- Clients and buildings: page_size=20
+- Geography: page_size=100
+
 ## Tests
 
 Run all tests with coverage:
@@ -111,13 +132,7 @@ Run all tests with coverage:
 pytest --cov=app
 ```
 
-Tests use `.env.test` and a separate PostgreSQL database (default: `insurance_test`).
-If the test database doesn't exist, it will be created automatically when tests start.
-Make sure the Postgres container is running:
-
-```
-docker compose up -d
-```
+Tests use an in-memory SQLite database, so no external database is required.
 
 ## Notes
 

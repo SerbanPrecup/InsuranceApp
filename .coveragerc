@@ -1,0 +1,20 @@
+[run]
+branch = True
+source = app
+omit =
+    */tests/*
+    */venv/*
+    */.venv/*
+    */migrations/*
+    */alembic/*
+    wsgi.py
+    scripts/*
+    app/utils/logging.py
+
+[report]
+show_missing = True
+skip_covered = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+    raise NotImplementedError

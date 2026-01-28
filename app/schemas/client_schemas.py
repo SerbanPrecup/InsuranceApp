@@ -1,6 +1,6 @@
 from marshmallow import Schema, fields, validate
 
-from app.schemas.buildings import PlainBuildingSchema
+from app.schemas.building_schemas import PlainBuildingSchema
 
 CLIENT_TYPE = ["individual", "company"]
 

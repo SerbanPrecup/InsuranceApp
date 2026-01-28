@@ -7,7 +7,7 @@ RISK_INDICATORS = ["flood_zone", "earthquake"]
 class PlainBuildingSchema(Schema):
     id = fields.Int(dump_only=True)
 
-    owner_id = fields.Int(required=True)
+    owner_id = fields.Int(dump_only=True)
     city_id = fields.Int(required=True)
 
     street = fields.Str(required=True, validate=validate.Length(min=1, max=100))
@@ -18,7 +18,7 @@ class PlainBuildingSchema(Schema):
     )
     building_type = fields.Function(lambda obj: obj.building_type.value)
 
-    floors = fields.Int(allow_none=True, validate=validate.Range(min=1))
+    floors = fields.Int(allow_none=True, validate=validate.Range(min=0))
 
     surface_area = fields.Decimal(
         allow_none=True, as_string=False, validate=validate.Range(min=0)

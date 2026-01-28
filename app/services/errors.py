@@ -24,6 +24,6 @@ class ValidationError(ServiceError):
             self.errors = errors
             msg = "Validation failed"
         else:
-            self.errors = {"_error": errors}
+            self.errors = {"message": errors}
             msg = errors
         super().__init__(msg)

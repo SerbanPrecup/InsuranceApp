@@ -23,6 +23,9 @@ def create_app(test_config: dict | None = None):
 
     @app.after_request
     def add_pagination_headers(response):
+        """
+        Attach pagination headers set during request processing (if any).
+        """
         headers = getattr(g, "_pagination_headers", None)
         if headers:
             for k, v in headers.items():
@@ -31,7 +34,7 @@ def create_app(test_config: dict | None = None):
 
     api = Api(app)
 
-    from app.resources.broker.buildings_route import blp as broker_building_blp
+    from app.resources.broker.building_routes import blp as broker_building_blp
     from app.resources.broker.client_routes import blp as broker_clients_blp
     from app.resources.broker.geography_routes import blp as broker_geography_blp
 
