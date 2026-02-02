@@ -1,6 +1,12 @@
 import enum
 from decimal import Decimal
-from typing import Optional, List
+from typing import Optional, List, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.client import ClientModel
+    from app.models.geography import CityModel
+    from app.models.policy import PolicyModel
+
 
 from sqlalchemy import Enum, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship

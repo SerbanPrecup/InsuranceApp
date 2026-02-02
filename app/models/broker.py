@@ -1,9 +1,12 @@
 from app.extensions import db
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Enum, String, Numeric
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 import enum
 from decimal import Decimal
+
+if TYPE_CHECKING:
+    from app.models.policy import PolicyModel
 
 
 class BrokerStatus(enum.Enum):

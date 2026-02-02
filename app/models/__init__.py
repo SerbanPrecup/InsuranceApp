@@ -6,3 +6,19 @@ from app.models.policy import PolicyModel, PolicyStatus
 from app.models.currency import CurrencyModel
 from app.models.fee_configuration import FeeConfigurationModel
 from app.models.risk_factor_configuration import RiskFactorConfigurationModel
+
+
+__all__ = [
+    "BuildingModel",
+    "ClientModel",
+    "ClientType",
+    "CityModel",
+    "CountryModel",
+    "CountyModel",
+    "BrokerModel",
+    "PolicyModel",
+    "PolicyStatus",
+    "CurrencyModel",
+    "FeeConfigurationModel",
+    "RiskFactorConfigurationModel",
+]

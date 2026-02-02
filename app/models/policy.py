@@ -1,6 +1,10 @@
 import enum
 from datetime import date, datetime
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.currency import CurrencyModel
+    from app.models.building import BuildingModel
 from decimal import Decimal
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Enum, String, Numeric, ForeignKey, DateTime, func, Date

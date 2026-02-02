@@ -3,13 +3,13 @@ from flask.views import MethodView
 from flask_smorest import Blueprint
 
 from app.extensions import db
-from app.schemas import (
+from app.schemas.client_schemas import (
     ClientCreateSchema,
     ClientSchema,
     ClientUpdateSchema,
     PlainClientSchema,
 )
-from app.services import ClientService
+from app.services.client_service import ClientService
 
 blp = Blueprint(
     "broker_clients",

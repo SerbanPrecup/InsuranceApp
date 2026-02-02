@@ -1,5 +1,9 @@
 import enum
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.building import BuildingModel
+    from app.models.policy import PolicyModel
 
 from sqlalchemy import Enum, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship

@@ -1,8 +1,12 @@
 from flask_smorest import Blueprint
 
 from app.extensions import db
-from app.schemas import PlainCitySchema, PlainCountrySchema, PlainCountySchema
-from app.services import GeographyService
+from app.schemas.geography_schemas import (
+    PlainCitySchema,
+    PlainCountrySchema,
+    PlainCountySchema,
+)
+from app.services.geography_service import GeographyService
 
 blp = Blueprint(
     "broker_geography",
