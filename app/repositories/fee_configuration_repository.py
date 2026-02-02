@@ -24,10 +24,20 @@ class FeeConfigurationRepository:
     def get_by_id(self, cfg_id: int) -> FeeConfigurationModel | None:
         return self.session.get(FeeConfigurationModel, cfg_id)
 
-    def list_active(self) -> List[FeeConfigurationModel]:
-        stmt = select(FeeConfigurationModel).where(
-            FeeConfigurationModel.is_active.is_(True)
-        )
+    def list_active(
+        self, at_date: Optional[date] = None
+    ) -> List[FeeConfigurationModel]:
+        conditions = [FeeConfigurationModel.is_active.is_(True)]
+        if at_date:
+            conditions.append(
+                and_(
+                    (FeeConfigurationModel.effective_from.is_(None))
+                    | (FeeConfigurationModel.effective_from <= at_date),
+                    (FeeConfigurationModel.effective_to.is_(None))
+                    | (FeeConfigurationModel.effective_to >= at_date),
+                )
+            )
+        stmt = select(FeeConfigurationModel).where(and_(*conditions))
         return self.session.execute(stmt).scalars().all()
 
     def list_active_by_type(
@@ -40,9 +50,9 @@ class FeeConfigurationRepository:
         if at_date:
             conditions.append(
                 and_(
-                    (FeeConfigurationModel.effective_from == None)
+                    (FeeConfigurationModel.effective_from.is_(None))
                     | (FeeConfigurationModel.effective_from <= at_date),
-                    (FeeConfigurationModel.effective_to == None)
+                    (FeeConfigurationModel.effective_to.is_(None))
                     | (FeeConfigurationModel.effective_to >= at_date),
                 )
             )
