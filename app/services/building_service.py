@@ -2,7 +2,7 @@ import logging
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.building import BuildingModel, BuildingType, RiskIndicator
+from app.models import BuildingModel, BuildingType, RiskIndicator
 from app.repositories.building_repository import BuildingRepository
 from app.repositories.client_repository import ClientRepository
 from app.services.errors import ValidationError, NotFoundError

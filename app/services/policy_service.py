@@ -7,8 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.models import PolicyModel, PolicyStatus
-from app.models import BrokerStatus
+from app.models import PolicyModel, PolicyStatus, BrokerStatus
 
 from app.repositories.policy_repository import PolicyRepository
 from app.repositories.client_repository import ClientRepository

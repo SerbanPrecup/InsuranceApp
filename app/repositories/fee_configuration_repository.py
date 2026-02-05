@@ -5,7 +5,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
 
-from app.models.fee_configuration import FeeConfigurationModel, FeeType
+from app.models import FeeConfigurationModel, FeeType
 
 logger = logging.getLogger(__name__)
 

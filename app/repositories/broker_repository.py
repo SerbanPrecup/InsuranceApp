@@ -4,7 +4,7 @@ from typing import List, Tuple
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from app.models.broker import BrokerModel
+from app.models import BrokerModel
 
 logger = logging.getLogger(__name__)
 

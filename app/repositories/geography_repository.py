@@ -2,7 +2,7 @@ import logging
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from app.models.geography import (
+from app.models import (
     CountryModel,
     CountyModel,
     CityModel,

@@ -6,7 +6,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.models.currency import CurrencyModel
+from app.models import CurrencyModel
 from app.repositories.currency_repository import CurrencyRepository
 from app.services.errors import NotFoundError, ValidationError
 

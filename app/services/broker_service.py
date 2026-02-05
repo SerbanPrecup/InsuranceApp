@@ -5,7 +5,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.models.broker import BrokerModel, BrokerStatus
+from app.models import BrokerModel, BrokerStatus
 from app.repositories.broker_repository import BrokerRepository
 from app.services.errors import NotFoundError, ValidationError
 

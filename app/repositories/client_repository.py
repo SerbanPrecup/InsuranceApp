@@ -2,7 +2,7 @@ import logging
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from app.models.client import ClientModel
+from app.models import ClientModel
 
 logger = logging.getLogger(__name__)
 

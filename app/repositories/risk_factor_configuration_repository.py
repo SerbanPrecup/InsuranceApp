@@ -4,7 +4,7 @@ from typing import List
 from sqlalchemy import select, and_
 from sqlalchemy.orm import Session
 
-from app.models.risk_factor_configuration import (
+from app.models import (
     RiskFactorConfigurationModel,
     RiskFactorLevel,
 )

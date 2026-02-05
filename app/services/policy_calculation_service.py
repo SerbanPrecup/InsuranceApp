@@ -4,12 +4,11 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from app.models import BuildingModel
+from app.models import BuildingModel, RiskFactorLevel
 from app.repositories.fee_configuration_repository import FeeConfigurationRepository
 from app.repositories.risk_factor_configuration_repository import (
     RiskFactorConfigurationRepository,
 )
-from app.models.risk_factor_configuration import RiskFactorLevel
 
 
 @dataclass(frozen=True)
