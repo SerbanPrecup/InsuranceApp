@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.models import BrokerModel, BrokerStatus
 from app.repositories.broker_repository import BrokerRepository
-from app.services.errors import NotFoundError, ValidationError
+from app.services.errors import NotFoundError, ValidationError, ConflictError
 
 logger = logging.getLogger(__name__)
 
@@ -17,72 +17,103 @@ class BrokerService:
         self.session = session
         self.broker_repo = BrokerRepository(session)
 
-    def create(
-        self,
-        *,
-        broker_code: str,
-        name: str,
-        email: Optional[str] = None,
-        phone: Optional[str] = None,
-        status: BrokerStatus = BrokerStatus.active,
-        commission_percentage=None,
-    ) -> BrokerModel:
-        if not broker_code or not broker_code.strip():
-            raise ValidationError({"broker_code": "is required"})
-        if not name or not name.strip():
-            raise ValidationError({"name": "is required"})
+    def create_broker(self, data: dict) -> BrokerModel:
+        broker_code = data.get("broker_code")
+        if not isinstance(broker_code, str) or not broker_code.strip():
+            raise ValidationError("broker_code is required.")
 
-        existing = self.broker_repo.get_by_code(broker_code.strip())
-        if existing:
-            raise ValidationError({"broker_code": "already exists"})
+        broker_code = broker_code.strip()
+
+        if self.broker_repo.get_by_code(broker_code):
+            raise ConflictError("broker_code", "broker_code already exists.")
+
+        name = data.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValidationError("name is required.")
+
+        email = data.get("email")
+        email = email.strip() if isinstance(email, str) and email.strip() else None
+
+        phone = data.get("phone")
+        phone = phone.strip() if isinstance(phone, str) and phone.strip() else None
+
+        status = data.get("status", BrokerStatus.active)
+        if isinstance(status, str):
+            try:
+                status = BrokerStatus(status)
+            except ValueError:
+                raise ValidationError("Invalid broker status.")
+
+        commission_percentage = data.get("commission_percentage")
 
         broker = BrokerModel(
-            broker_code=broker_code.strip(),
+            broker_code=broker_code,
             name=name.strip(),
-            email=email.strip() if email else None,
-            phone=phone.strip() if phone else None,
+            email=email,
+            phone=phone,
             status=status,
             commission_percentage=commission_percentage,
         )
 
         self.broker_repo.add(broker)
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+            raise ValidationError(
+                "Integrity error (duplicate broker_code or invalid data)."
+            ) from exc
 
         logger.info(
-            "Created broker id=%s broker_code=%s", broker.id, broker.broker_code
+            "Created broker id=%s broker_code=%s",
+            broker.id,
+            broker.broker_code,
         )
+
         return broker
 
-    def update(
-        self,
-        broker_id: int,
-        *,
-        name: Optional[str] = None,
-        email: Optional[str] = None,
-        phone: Optional[str] = None,
-        commission_percentage=None,
-    ) -> BrokerModel:
+    def update_broker(self, broker_id: int, data: dict) -> BrokerModel:
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
             raise NotFoundError("Broker", broker_id)
 
-        if name is not None:
-            if not name.strip():
-                raise ValidationError({"name": "cannot be empty"})
+        if "broker_code" in data:
+            raise ValidationError("Broker code cannot be changed.")
+
+        if "name" in data and data["name"] is not None:
+            name = data["name"]
+            if not isinstance(name, str) or not name.strip():
+                raise ValidationError("name cannot be empty.")
             broker.name = name.strip()
 
-        if email is not None:
-            broker.email = email.strip() if email else None
+        for field in ("email", "phone"):
+            if field in data and data[field] is not None:
+                value = data[field]
+                setattr(
+                    broker,
+                    field,
+                    value.strip() if isinstance(value, str) and value.strip() else None,
+                )
 
-        if phone is not None:
-            broker.phone = phone.strip() if phone else None
+        if (
+            "commission_percentage" in data
+            and data["commission_percentage"] is not None
+        ):
+            broker.commission_percentage = data["commission_percentage"]
 
-        if commission_percentage is not None:
-            broker.commission_percentage = commission_percentage
-
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+            raise ValidationError("Integrity error.") from exc
 
         logger.info("Updated broker id=%s", broker.id)
+        return broker
+
+    def get_broker_by_id(self, broker_id: int) -> BrokerModel:
+        broker = self.broker_repo.get_by_id(broker_id)
+        if not broker:
+            raise NotFoundError("broker", broker_id)
         return broker
 
     def activate(self, broker_id: int) -> BrokerModel:
@@ -116,3 +147,24 @@ class BrokerService:
             "Deactivated broker id=%s broker_code=%s", broker.id, broker.broker_code
         )
         return broker
+
+    def list_brokers(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[BrokerModel], int]:
+        limit, offset = self._to_limit_offset(page, page_size)
+
+        return self.broker_repo.list_paginated(
+            limit=limit,
+            offset=offset,
+        )
+
+    @staticmethod
+    def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:
+        if page < 1:
+            raise ValidationError({"page": "must be >= 1"})
+        if page_size < 1 or page_size > 200:
+            raise ValidationError({"page_size": "must be between 1 and 200"})
+        return page_size, (page - 1) * page_size

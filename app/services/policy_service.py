@@ -1,8 +1,7 @@
 from __future__ import annotations
-
+from typing import Optional, Tuple, List
 import logging
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -45,48 +44,47 @@ class PolicyService:
             risk_repo=self.risk_repo,
         )
 
-    def create_draft(
-        self,
-        *,
-        client_id: int,
-        building_id: int,
-        broker_id: int,
-        currency_id: int,
-        base_premium: Decimal,
-        start_date: date,
-        end_date: date,
-    ) -> PolicyModel:
+    def get_policy_by_id(self, policy_id: int) -> PolicyModel:
+        policy = self.policy_repo.get_by_id(policy_id)
+        if not policy:
+            raise NotFoundError("Policy", policy_id)
+        return policy
+
+    def create_draft(self, data: dict) -> PolicyModel:
+        base_premium = data["base_premium"]
         if base_premium is None or base_premium <= 0:
             raise ValidationError("base_premium must be > 0")
 
+        start_date = data["start_date"]
+        end_date = data["end_date"]
         if start_date is None or end_date is None:
             raise ValidationError("start_date and end_date are required")
-
         if end_date <= start_date:
             raise ValidationError("end_date must be after start_date")
 
+        client_id = data["client_id"]
         client = self.client_repo.get_by_id(client_id)
         if not client:
             raise NotFoundError("Client", client_id)
 
+        building_id = data["building_id"]
         building = self.building_repo.get_by_id(building_id)
         if not building:
             raise NotFoundError("Building", building_id)
-
         if building.owner_id != client_id:
             raise ValidationError("Building does not belong to the provided client")
 
+        broker_id = data["broker_id"]
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
             raise NotFoundError("Broker", broker_id)
-
         if broker.status != BrokerStatus.active:
             raise ValidationError("Broker is inactive and cannot create policies")
 
+        currency_id = data["currency_id"]
         currency = self.currency_repo.get_by_id(currency_id)
         if not currency:
             raise NotFoundError("Currency", currency_id)
-
         if not currency.is_active:
             raise ValidationError("Currency is inactive and cannot be used")
 
@@ -193,3 +191,55 @@ class PolicyService:
 
     def _generate_policy_number(self) -> str:
         return f"POL-{uuid4().hex[:12].upper()}"
+
+    def list_policies(
+        self,
+        *,
+        client_id: Optional[int] = None,
+        broker_id: Optional[int] = None,
+        status: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> Tuple[List[PolicyModel], int]:
+        if page < 1:
+            raise ValidationError({"page": "must be >= 1"})
+        if page_size < 1 or page_size > 100:
+            raise ValidationError({"pageSize": "must be between 1 and 100"})
+
+        start_dt = self._parse_iso_date("startDate", start_date)
+        end_dt = self._parse_iso_date("endDate", end_date)
+
+        if start_dt and end_dt and end_dt < start_dt:
+            raise ValidationError({"endDate": "must be >= startDate"})
+        status_enum = None
+        if status:
+            try:
+                status_enum = PolicyStatus(status)
+            except ValueError:
+                raise ValidationError(
+                    {"status": f"must be one of: {[s.value for s in PolicyStatus]}"}
+                )
+
+        limit = page_size
+        offset = (page - 1) * page_size
+
+        return self.policy_repo.list_by_filters(
+            client_id=client_id,
+            broker_id=broker_id,
+            status=status_enum,
+            start_date=start_dt,
+            end_date=end_dt,
+            limit=limit,
+            offset=offset,
+        )
+
+    @staticmethod
+    def _parse_iso_date(field: str, raw: str | None) -> date | None:
+        if not raw:
+            return None
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            raise ValidationError({field: "must be YYYY-MM-DD"})

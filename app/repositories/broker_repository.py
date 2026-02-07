@@ -33,9 +33,16 @@ class BrokerRepository:
                 select(func.count()).select_from(BrokerModel)
             ).scalar_one()
         )
+
         items = (
-            self.session.execute(select(BrokerModel).limit(limit).offset(offset))
+            self.session.execute(
+                select(BrokerModel)
+                .order_by(BrokerModel.id.asc())
+                .limit(limit)
+                .offset(offset)
+            )
             .scalars()
             .all()
         )
+
         return list(items), total

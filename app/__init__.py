@@ -37,10 +37,16 @@ def create_app(test_config: dict | None = None):
     from app.resources.broker.building_routes import blp as broker_building_blp
     from app.resources.broker.client_routes import blp as broker_clients_blp
     from app.resources.broker.geography_routes import blp as broker_geography_blp
+    from app.resources.broker.policy_routes import blp as broker_policy_blp
+    from app.resources.admin.broker_routes import blp as admin_broker_blp
+    from app.resources.admin.currency_routes import blp as admin_currency_blp
 
     api.register_blueprint(broker_geography_blp)
     api.register_blueprint(broker_clients_blp)
     api.register_blueprint(broker_building_blp)
+    api.register_blueprint(broker_policy_blp)
+    api.register_blueprint(admin_broker_blp)
+    api.register_blueprint(admin_currency_blp)
 
     register_error_handlers(app)
     return app

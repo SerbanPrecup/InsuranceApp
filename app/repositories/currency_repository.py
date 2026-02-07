@@ -38,7 +38,12 @@ class CurrencyRepository:
             ).scalar_one()
         )
         items = (
-            self.session.execute(select(CurrencyModel).limit(limit).offset(offset))
+            self.session.execute(
+                select(CurrencyModel)
+                .order_by(CurrencyModel.id.asc())
+                .limit(limit)
+                .offset(offset)
+            )
             .scalars()
             .all()
         )

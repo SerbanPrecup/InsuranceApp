@@ -1,6 +1,5 @@
 import logging
 from datetime import date
-from typing import List, Optional, Tuple
 
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
@@ -26,62 +25,42 @@ class PolicyRepository:
         stmt = select(PolicyModel).where(PolicyModel.policy_number == policy_number)
         return self.session.execute(stmt).scalar_one_or_none()
 
-    def list_paginated(self, limit: int, offset: int) -> Tuple[List[PolicyModel], int]:
-        total = int(
-            self.session.execute(
-                select(func.count()).select_from(PolicyModel)
-            ).scalar_one()
-        )
-        items = (
-            self.session.execute(select(PolicyModel).limit(limit).offset(offset))
-            .scalars()
-            .all()
-        )
-        return list(items), total
-
-    def list_by_client(
-        self, client_id: int, limit: int, offset: int
-    ) -> Tuple[List[PolicyModel], int]:
-        stmt = select(PolicyModel).where(PolicyModel.client_id == client_id)
-        total = int(
-            self.session.execute(
-                select(func.count()).select_from(stmt.subquery())
-            ).scalar_one()
-        )
-        items = self.session.execute(stmt.limit(limit).offset(offset)).scalars().all()
-        return list(items), total
-
-    def list_by_broker(
-        self, broker_id: int, limit: int, offset: int
-    ) -> Tuple[List[PolicyModel], int]:
-        stmt = select(PolicyModel).where(PolicyModel.broker_id == broker_id)
-        total = int(
-            self.session.execute(
-                select(func.count()).select_from(stmt.subquery())
-            ).scalar_one()
-        )
-        items = self.session.execute(stmt.limit(limit).offset(offset)).scalars().all()
-        return list(items), total
-
     def list_by_filters(
         self,
-        status: Optional[PolicyStatus] = None,
-        start_from: Optional[date] = None,
-        start_to: Optional[date] = None,
+        *,
+        client_id: int | None = None,
+        broker_id: int | None = None,
+        status: PolicyStatus | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> Tuple[List[PolicyModel], int]:
+    ) -> tuple[list[PolicyModel], int]:
         conditions = []
+        if client_id is not None:
+            conditions.append(PolicyModel.client_id == client_id)
+
+        if broker_id is not None:
+            conditions.append(PolicyModel.broker_id == broker_id)
+
         if status is not None:
             conditions.append(PolicyModel.status == status)
-        if start_from is not None:
-            conditions.append(PolicyModel.start_date >= start_from)
-        if start_to is not None:
-            conditions.append(PolicyModel.start_date <= start_to)
+
+        if start_date is not None:
+            conditions.append(PolicyModel.end_date >= start_date)
+
+        if end_date is not None:
+            conditions.append(PolicyModel.start_date <= end_date)
 
         stmt = select(PolicyModel)
+
         if conditions:
             stmt = stmt.where(and_(*conditions))
+
+        stmt = stmt.order_by(
+            PolicyModel.start_date.desc(),
+            PolicyModel.id.desc(),
+        )
 
         total = int(
             self.session.execute(

@@ -1,88 +1,94 @@
-from __future__ import annotations
-
 import logging
-from decimal import Decimal
-from typing import Optional
-
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import CurrencyModel
 from app.repositories.currency_repository import CurrencyRepository
-from app.services.errors import NotFoundError, ValidationError
+from app.services.errors import ValidationError, NotFoundError, ConflictError
 
 logger = logging.getLogger(__name__)
 
 
 class CurrencyService:
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, repo: CurrencyRepository | None = None):
         self.session = session
-        self.currency_repo = CurrencyRepository(session)
+        self.repo = repo or CurrencyRepository(session)
 
-    def create(
-        self,
-        *,
-        code: str,
-        name: str,
-        exchange_rate_to_base: Decimal,
-        is_active: bool = True,
-    ) -> CurrencyModel:
-        if not code or not code.strip():
-            raise ValidationError({"code": "is required"})
-        if not name or not name.strip():
-            raise ValidationError({"name": "is required"})
-        if exchange_rate_to_base is None or exchange_rate_to_base <= 0:
-            raise ValidationError({"exchange_rate_to_base": "must be > 0"})
+    def create_currency(self, data: dict) -> CurrencyModel:
+        code = data["code"].strip().upper()
+        if not code:
+            raise ValidationError("code is required.")
 
-        code = code.strip().upper()
+        if self.repo.get_by_code(code):
+            raise ConflictError("code", "currency code already exists.")
 
-        existing = self.currency_repo.get_by_code(code)
-        if existing:
-            raise ValidationError({"code": "already exists"})
+        name = data["name"].strip()
+        if not name:
+            raise ValidationError("name is required.")
+
+        exchange_rate = data["exchange_rate_to_base"]
 
         currency = CurrencyModel(
             code=code,
-            name=name.strip(),
-            exchange_rate_to_base=exchange_rate_to_base,
-            is_active=is_active,
+            name=name,
+            exchange_rate_to_base=exchange_rate,
+            is_active=data.get("is_active", True),
         )
 
-        self.currency_repo.add(currency)
-        self.session.commit()
+        self.repo.add(currency)
 
-        logger.info("Created currency id=%s code=%s", currency.id, currency.code)
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+            raise ValidationError("Integrity error while creating currency.") from exc
+
+        logger.info("Created currency code=%s", code)
         return currency
 
-    def update(
-        self,
-        currency_id: int,
-        *,
-        name: Optional[str] = None,
-        exchange_rate_to_base: Optional[Decimal] = None,
-        is_active: Optional[bool] = None,
-    ) -> CurrencyModel:
-        currency = self.currency_repo.get_by_id(currency_id)
+    def update_currency(self, currency_id: int, data: dict) -> CurrencyModel:
+        currency = self.repo.get_by_id(currency_id)
         if not currency:
             raise NotFoundError("Currency", currency_id)
 
-        if name is not None:
-            if not name.strip():
-                raise ValidationError({"name": "cannot be empty"})
-            currency.name = name.strip()
+        if "code" in data:
+            raise ValidationError("Currency code cannot be changed.")
 
-        if exchange_rate_to_base is not None:
-            if exchange_rate_to_base <= 0:
-                raise ValidationError({"exchange_rate_to_base": "must be > 0"})
-            currency.exchange_rate_to_base = exchange_rate_to_base
+        if "name" in data and data["name"] is not None:
+            currency.name = data["name"].strip()
 
-        if is_active is not None:
-            currency.is_active = is_active
+        if "exchange_rate_to_base" in data:
+            currency.exchange_rate_to_base = data["exchange_rate_to_base"]
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+            raise ValidationError("Integrity error while updating currency.") from exc
+
         logger.info("Updated currency id=%s code=%s", currency.id, currency.code)
         return currency
 
-    def activate(self, currency_id: int) -> CurrencyModel:
-        currency = self.currency_repo.get_by_id(currency_id)
+    def get_currency_by_id(self, currency_id: int) -> CurrencyModel:
+        currency = self.repo.get_by_id(currency_id)
+        if not currency:
+            raise NotFoundError("Currency", currency_id)
+        return currency
+
+    def list_currencies(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[CurrencyModel], int]:
+        limit, offset = self._to_limit_offset(page, page_size)
+        return self.repo.list_paginated(limit=limit, offset=offset)
+
+    def list_active_currencies(self) -> list[CurrencyModel]:
+        return self.repo.list_active()
+
+    def activate_currency(self, currency_id: int) -> CurrencyModel:
+        currency = self.repo.get_by_id(currency_id)
         if not currency:
             raise NotFoundError("Currency", currency_id)
 
@@ -90,13 +96,13 @@ class CurrencyService:
             return currency
 
         currency.is_active = True
-        self.session.commit()
 
+        self.session.commit()
         logger.info("Activated currency id=%s code=%s", currency.id, currency.code)
         return currency
 
-    def deactivate(self, currency_id: int) -> CurrencyModel:
-        currency = self.currency_repo.get_by_id(currency_id)
+    def deactivate_currency(self, currency_id: int) -> CurrencyModel:
+        currency = self.repo.get_by_id(currency_id)
         if not currency:
             raise NotFoundError("Currency", currency_id)
 
@@ -104,7 +110,15 @@ class CurrencyService:
             return currency
 
         currency.is_active = False
-        self.session.commit()
 
+        self.session.commit()
         logger.info("Deactivated currency id=%s code=%s", currency.id, currency.code)
         return currency
+
+    @staticmethod
+    def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:
+        if page < 1:
+            raise ValidationError({"page": "must be >= 1"})
+        if page_size < 1 or page_size > 200:
+            raise ValidationError({"page_size": "must be between 1 and 200"})
+        return page_size, (page - 1) * page_size
