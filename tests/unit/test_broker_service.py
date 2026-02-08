@@ -1,104 +1,273 @@
 import pytest
 from unittest.mock import Mock
+from sqlalchemy.exc import IntegrityError
 
 from app.services.broker_service import BrokerService
-from app.services.errors import ValidationError, NotFoundError
-from app.models.broker import BrokerStatus
-from app.repositories.broker_repository import BrokerRepository
+from app.services.errors import ValidationError, NotFoundError, ConflictError
+from app.models import BrokerStatus
 
 
-def make_broker(status=BrokerStatus.active):
-    b = Mock()
-    b.id = 1
-    b.broker_code = "B1"
-    b.name = "Name"
-    b.email = None
-    b.phone = None
-    b.status = status
-    b.commission_percentage = None
-    return b
-
-
-def make_service_with_mocks():
+def _mk_service_with_mocks():
     session = Mock()
     svc = BrokerService(session)
-    svc.broker_repo = Mock(spec=BrokerRepository)
+
+    svc.broker_repo = Mock()
+
     return svc, session
 
 
-def test_create_missing_code_raises_validation():
-    svc, session = make_service_with_mocks()
+def _mk_broker(
+    broker_id=1,
+    broker_code="BRK001",
+    name="Broker SRL",
+    email="a@b.com",
+    phone="123",
+    status=BrokerStatus.active,
+    commission_percentage="5.00",
+):
+    b = Mock()
+    b.id = broker_id
+    b.broker_code = broker_code
+    b.name = name
+    b.email = email
+    b.phone = phone
+    b.status = status
+    b.commission_percentage = commission_percentage
+    return b
+
+
+def test_create_broker_broker_code_required():
+    svc, session = _mk_service_with_mocks()
 
     with pytest.raises(ValidationError):
-        svc.create(broker_code="   ", name="X")
+        svc.create_broker({"broker_code": "   ", "name": "X"})
 
     session.commit.assert_not_called()
 
 
-def test_create_duplicate_code_raises_validation():
-    svc, session = make_service_with_mocks()
-    svc.broker_repo.get_by_code.return_value = make_broker()
-
-    with pytest.raises(ValidationError):
-        svc.create(broker_code="B1", name="X")
-
-    session.commit.assert_not_called()
-
-
-def test_create_success_adds_and_commits():
-    svc, session = make_service_with_mocks()
+def test_create_broker_name_required():
+    svc, session = _mk_service_with_mocks()
     svc.broker_repo.get_by_code.return_value = None
+
+    with pytest.raises(ValidationError):
+        svc.create_broker({"broker_code": "BRK1", "name": "   "})
+
+    session.commit.assert_not_called()
+
+
+def test_create_broker_conflict_when_code_exists():
+    svc, session = _mk_service_with_mocks()
+    svc.broker_repo.get_by_code.return_value = _mk_broker()
+
+    with pytest.raises(ConflictError):
+        svc.create_broker({"broker_code": "BRK1", "name": "Broker"})
+
+    session.commit.assert_not_called()
+
+
+def test_create_broker_invalid_status_string():
+    svc, session = _mk_service_with_mocks()
+    svc.broker_repo.get_by_code.return_value = None
+
+    with pytest.raises(ValidationError):
+        svc.create_broker({"broker_code": "BRK1", "name": "Broker", "status": "nope"})
+
+    session.commit.assert_not_called()
+
+
+def test_create_broker_trims_optional_fields_and_commits():
+    svc, session = _mk_service_with_mocks()
+    svc.broker_repo.get_by_code.return_value = None
+
     svc.broker_repo.add.side_effect = lambda b: b
 
-    created = svc.create(broker_code="  b1  ", name="  John  ")
+    broker = svc.create_broker(
+        {
+            "broker_code": "  BRK1  ",
+            "name": "  Broker Name  ",
+            "email": "  test@example.com  ",
+            "phone": "   ",
+            "commission_percentage": "3.50",
+        }
+    )
 
     svc.broker_repo.add.assert_called_once()
     session.commit.assert_called_once()
-    assert created.broker_code.strip() == "b1" or created.broker_code.strip() == "B1"
+
+    assert broker.broker_code == "BRK1"
+    assert broker.name == "Broker Name"
+    assert broker.email == "test@example.com"
+    assert broker.phone is None
+    assert broker.status == BrokerStatus.active
 
 
-def test_update_not_found_raises():
-    svc, _ = make_service_with_mocks()
+def test_create_broker_integrity_error_rollbacks():
+    svc, session = _mk_service_with_mocks()
+    svc.broker_repo.get_by_code.return_value = None
+    svc.broker_repo.add.side_effect = lambda b: b
+    session.commit.side_effect = IntegrityError("x", "y", "z")
+
+    with pytest.raises(ValidationError):
+        svc.create_broker({"broker_code": "BRK1", "name": "Broker"})
+
+    session.rollback.assert_called_once()
+
+
+def test_update_broker_not_found():
+    svc, _ = _mk_service_with_mocks()
     svc.broker_repo.get_by_id.return_value = None
 
     with pytest.raises(NotFoundError):
-        svc.update(999, name="X")
+        svc.update_broker(1, {"name": "X"})
 
 
-def test_update_empty_name_raises_validation():
-    svc, _ = make_service_with_mocks()
-    broker = make_broker()
-    svc.broker_repo.get_by_id.return_value = broker
+def test_update_broker_code_cannot_be_changed():
+    svc, _ = _mk_service_with_mocks()
+    svc.broker_repo.get_by_id.return_value = _mk_broker()
 
     with pytest.raises(ValidationError):
-        svc.update(broker.id, name="   ")
+        svc.update_broker(1, {"broker_code": "NEW"})
 
 
-def test_activate_idempotent_does_not_commit():
-    svc, session = make_service_with_mocks()
-    broker = make_broker(status=BrokerStatus.active)
+def test_update_broker_name_cannot_be_empty():
+    svc, _ = _mk_service_with_mocks()
+    svc.broker_repo.get_by_id.return_value = _mk_broker()
+
+    with pytest.raises(ValidationError):
+        svc.update_broker(1, {"name": "   "})
+
+
+def test_update_broker_updates_fields_and_commits():
+    svc, session = _mk_service_with_mocks()
+    broker = _mk_broker(email="old@x.com", phone="111", commission_percentage="1.00")
+    svc.broker_repo.get_by_id.return_value = broker
+
+    res = svc.update_broker(
+        broker.id,
+        {
+            "name": "  New Name ",
+            "email": "  new@x.com ",
+            "phone": "   ",
+            "commission_percentage": "2.25",
+        },
+    )
+
+    assert res is broker
+    assert broker.name == "New Name"
+    assert broker.email == "new@x.com"
+    assert broker.phone is None
+    assert broker.commission_percentage == "2.25"
+    session.commit.assert_called_once()
+
+
+def test_update_broker_integrity_error_rollbacks():
+    svc, session = _mk_service_with_mocks()
+    broker = _mk_broker()
+    svc.broker_repo.get_by_id.return_value = broker
+    session.commit.side_effect = IntegrityError("x", "y", "z")
+
+    with pytest.raises(ValidationError):
+        svc.update_broker(broker.id, {"name": "X"})
+
+    session.rollback.assert_called_once()
+
+
+def test_get_broker_by_id_not_found():
+    svc, _ = _mk_service_with_mocks()
+    svc.broker_repo.get_by_id.return_value = None
+
+    with pytest.raises(NotFoundError):
+        svc.get_broker_by_id(1)
+
+
+def test_get_broker_by_id_ok():
+    svc, _ = _mk_service_with_mocks()
+    broker = _mk_broker(broker_id=7)
+    svc.broker_repo.get_by_id.return_value = broker
+
+    assert svc.get_broker_by_id(7) is broker
+
+
+def test_activate_not_found():
+    svc, _ = _mk_service_with_mocks()
+    svc.broker_repo.get_by_id.return_value = None
+
+    with pytest.raises(NotFoundError):
+        svc.activate(1)
+
+
+def test_activate_idempotent_when_already_active():
+    svc, session = _mk_service_with_mocks()
+    broker = _mk_broker(status=BrokerStatus.active)
     svc.broker_repo.get_by_id.return_value = broker
 
     res = svc.activate(broker.id)
+
     assert res is broker
     session.commit.assert_not_called()
 
 
-def test_activate_sets_active_and_commits():
-    svc, session = make_service_with_mocks()
-    broker = make_broker(status=BrokerStatus.inactive)
+def test_activate_changes_status_and_commits():
+    svc, session = _mk_service_with_mocks()
+    broker = _mk_broker(status=BrokerStatus.inactive)
     svc.broker_repo.get_by_id.return_value = broker
 
     res = svc.activate(broker.id)
-    assert res.status == BrokerStatus.active
+
+    assert res is broker
+    assert broker.status == BrokerStatus.active
     session.commit.assert_called_once()
 
 
-def test_deactivate_sets_inactive_and_commits():
-    svc, session = make_service_with_mocks()
-    broker = make_broker(status=BrokerStatus.active)
+def test_deactivate_not_found():
+    svc, _ = _mk_service_with_mocks()
+    svc.broker_repo.get_by_id.return_value = None
+
+    with pytest.raises(NotFoundError):
+        svc.deactivate(1)
+
+
+def test_deactivate_idempotent_when_already_inactive():
+    svc, session = _mk_service_with_mocks()
+    broker = _mk_broker(status=BrokerStatus.inactive)
     svc.broker_repo.get_by_id.return_value = broker
 
     res = svc.deactivate(broker.id)
-    assert res.status == BrokerStatus.inactive
+
+    assert res is broker
+    session.commit.assert_not_called()
+
+
+def test_deactivate_changes_status_and_commits():
+    svc, session = _mk_service_with_mocks()
+    broker = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = broker
+
+    res = svc.deactivate(broker.id)
+
+    assert res is broker
+    assert broker.status == BrokerStatus.inactive
     session.commit.assert_called_once()
+
+
+def test_to_limit_offset_invalid_page():
+    with pytest.raises(ValidationError):
+        BrokerService._to_limit_offset(page=0, page_size=20)
+
+
+def test_to_limit_offset_invalid_page_size():
+    with pytest.raises(ValidationError):
+        BrokerService._to_limit_offset(page=1, page_size=0)
+    with pytest.raises(ValidationError):
+        BrokerService._to_limit_offset(page=1, page_size=201)
+
+
+def test_list_brokers_delegates_to_repo():
+    svc, _ = _mk_service_with_mocks()
+    svc.broker_repo.list_paginated.return_value = ([_mk_broker(1)], 1)
+
+    items, total = svc.list_brokers(page=2, page_size=5)
+
+    assert total == 1
+    assert len(items) == 1
+    svc.broker_repo.list_paginated.assert_called_once_with(limit=5, offset=5)

@@ -1,65 +1,57 @@
+from datetime import date
 from decimal import Decimal
-from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
+
+import pytest
 
 from app.services.policy_calculation_service import PolicyCalculationService
-from app.models.risk_factor_configuration import RiskFactorLevel
+from app.models import RiskFactorLevel
 
 
-def make_building():
-    county = SimpleNamespace(country_id=100, id=10)
-    city = SimpleNamespace(county_id=10, county=county, id=1)
+def _mk_fee(pct: str):
+    f = Mock()
+    f.percentage = Decimal(pct)
+    return f
 
-    building_type = SimpleNamespace(value="residential")
 
-    building = SimpleNamespace(
-        city_id=1,
-        city=city,
-        building_type=building_type,
-    )
+def _mk_risk(adj: str):
+    r = Mock()
+    r.adjustment_percentage = Decimal(adj)
+    return r
+
+
+def _mk_building_full():
+    building = Mock()
+    building.city_id = 10
+
+    building.building_type = Mock()
+    building.building_type.value = "residential"
+
+    city = Mock()
+    city.county_id = 20
+
+    county = Mock()
+    county.country_id = 30
+
+    city.county = county
+    county.country = Mock()
+
+    building.city = city
     return building
 
 
-def test_calculate_applies_fees_and_risks_and_quantizes():
-    fee_repo = Mock()
-    risk_repo = Mock()
+def _mk_building_no_city():
+    building = Mock()
+    building.city_id = 10
 
-    fee_repo.list_active.return_value = [
-        SimpleNamespace(percentage=Decimal("2.5")),
-        SimpleNamespace(percentage=Decimal("1.25")),
-    ]
+    building.building_type = Mock()
+    building.building_type.value = "residential"
 
-    def risk_side_effect(level, reference_id):
-        if level == RiskFactorLevel.city:
-            return [SimpleNamespace(adjustment_percentage=Decimal("10"))]
-        if level == RiskFactorLevel.county:
-            return [SimpleNamespace(adjustment_percentage=Decimal("5"))]
-        if level == RiskFactorLevel.country:
-            return [SimpleNamespace(adjustment_percentage=Decimal("2"))]
-        if level == RiskFactorLevel.building_type:
-            return [SimpleNamespace(adjustment_percentage=Decimal("3"))]
-        return []
-
-    risk_repo.find_by_level_and_reference.side_effect = risk_side_effect
-
-    svc = PolicyCalculationService(fee_repo=fee_repo, risk_repo=risk_repo)
-
-    building = make_building()
-    result = svc.calculate(
-        base_premium=Decimal("100.00"),
-        building=building,
-        at_date=SimpleNamespace(),
-    )
-
-    assert result.total_percentage == Decimal("23.75")
-
-    assert result.final_premium == Decimal("123.75")
-
-    fee_repo.list_active.assert_called_once()
-    assert risk_repo.find_by_level_and_reference.call_count == 4
+    building.city = None
+    return building
 
 
-def test_calculate_handles_missing_city_nested_objects():
+def test_calculate_no_fees_no_risks_returns_base_premium():
     fee_repo = Mock()
     risk_repo = Mock()
 
@@ -67,18 +59,77 @@ def test_calculate_handles_missing_city_nested_objects():
     risk_repo.find_by_level_and_reference.return_value = []
 
     svc = PolicyCalculationService(fee_repo=fee_repo, risk_repo=risk_repo)
+    building = _mk_building_full()
+    at = date(2026, 2, 8)
 
-    building = SimpleNamespace(
-        city_id=1,
-        city=None,
-        building_type=SimpleNamespace(value="residential"),
+    res = svc.calculate(base_premium=Decimal("100.00"), building=building, at_date=at)
+
+    assert res.base_premium == Decimal("100.00")
+    assert res.total_percentage == Decimal("0")
+    assert res.final_premium == Decimal("100.00")
+
+    fee_repo.list_active.assert_called_once_with(at_date=at)
+
+
+def test_calculate_applies_fees_and_risks_and_rounds_to_2dp():
+    fee_repo = Mock()
+    risk_repo = Mock()
+
+    fee_repo.list_active.return_value = [_mk_fee("10"), _mk_fee("2.5")]
+
+    def risk_side_effect(level, ref):
+        mapping = {
+            (RiskFactorLevel.city, "10"): [_mk_risk("1")],
+            (RiskFactorLevel.county, "20"): [_mk_risk("0.5")],
+            (RiskFactorLevel.country, "30"): [_mk_risk("-0.25")],
+            (RiskFactorLevel.building_type, "residential"): [_mk_risk("2")],
+        }
+        return mapping.get((level, ref), [])
+
+    risk_repo.find_by_level_and_reference.side_effect = risk_side_effect
+
+    svc = PolicyCalculationService(fee_repo=fee_repo, risk_repo=risk_repo)
+    building = _mk_building_full()
+    at = date(2026, 2, 8)
+
+    res = svc.calculate(base_premium=Decimal("123.45"), building=building, at_date=at)
+
+    assert res.total_percentage == Decimal("15.75")
+    assert res.final_premium == Decimal("142.89")
+
+    fee_repo.list_active.assert_called_once_with(at_date=at)
+
+    risk_repo.find_by_level_and_reference.assert_has_calls(
+        [
+            call(RiskFactorLevel.city, "10"),
+            call(RiskFactorLevel.county, "20"),
+            call(RiskFactorLevel.country, "30"),
+            call(RiskFactorLevel.building_type, "residential"),
+        ],
+        any_order=False,
     )
 
-    result = svc.calculate(
-        base_premium=Decimal("10.00"),
-        building=building,
-        at_date=SimpleNamespace(),
+
+def test_calculate_when_building_city_is_none_skips_county_and_country():
+    fee_repo = Mock()
+    risk_repo = Mock()
+
+    fee_repo.list_active.return_value = []
+    risk_repo.find_by_level_and_reference.return_value = []
+
+    svc = PolicyCalculationService(fee_repo=fee_repo, risk_repo=risk_repo)
+    building = _mk_building_no_city()
+    at = date(2026, 2, 8)
+
+    svc.calculate(base_premium=Decimal("100.00"), building=building, at_date=at)
+
+    risk_repo.find_by_level_and_reference.assert_has_calls(
+        [
+            call(RiskFactorLevel.city, "10"),
+            call(RiskFactorLevel.building_type, "residential"),
+        ],
+        any_order=False,
     )
 
-    assert result.total_percentage == Decimal("0")
-    assert result.final_premium == Decimal("10.00")
+    for args in risk_repo.find_by_level_and_reference.call_args_list:
+        assert args.args[0] not in (RiskFactorLevel.county, RiskFactorLevel.country)
