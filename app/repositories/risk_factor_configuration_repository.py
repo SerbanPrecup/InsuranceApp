@@ -1,7 +1,7 @@
 import logging
-from typing import List
+from typing import List, Tuple
 
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, func
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -43,3 +43,24 @@ class RiskFactorConfigurationRepository:
             )
         )
         return self.session.execute(stmt).scalars().all()
+
+    def list_paginated(
+        self, limit: int, offset: int
+    ) -> Tuple[List[RiskFactorConfigurationModel], int]:
+        total = int(
+            self.session.execute(
+                select(func.count()).select_from(RiskFactorConfigurationModel)
+            ).scalar_one()
+        )
+
+        items = (
+            self.session.execute(
+                select(RiskFactorConfigurationModel)
+                .order_by(RiskFactorConfigurationModel.id.asc())
+                .limit(limit)
+                .offset(offset)
+            )
+            .scalars()
+            .all()
+        )
+        return list(items), total

@@ -22,7 +22,7 @@ class CurrencyCreateSchema(Schema):
         as_string=True,
         validate=validate.Range(min=0, min_inclusive=False),
     )
-    is_active = fields.Boolean(missing=True)
+    is_active = fields.Boolean(load_default=True)
 
 
 class CurrencyUpdateSchema(Schema):

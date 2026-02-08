@@ -37,7 +37,7 @@ class FeeConfigurationCreateSchema(Schema):
     effective_from = fields.Date(required=False)
     effective_to = fields.Date(required=False)
 
-    is_active = fields.Boolean(missing=True)
+    is_active = fields.Boolean(load_default=True)
 
     @validates_schema
     def validate_period(self, data, **kwargs):

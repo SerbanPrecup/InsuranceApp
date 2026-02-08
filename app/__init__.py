@@ -40,6 +40,10 @@ def create_app(test_config: dict | None = None):
     from app.resources.broker.policy_routes import blp as broker_policy_blp
     from app.resources.admin.broker_routes import blp as admin_broker_blp
     from app.resources.admin.currency_routes import blp as admin_currency_blp
+    from app.resources.admin.fee_configuration_routes import blp as admin_fee_cfg_blp
+    from app.resources.admin.risk_factor_configuration_routes import (
+        blp as admin_risk_factor_cfg,
+    )
 
     api.register_blueprint(broker_geography_blp)
     api.register_blueprint(broker_clients_blp)
@@ -47,6 +51,8 @@ def create_app(test_config: dict | None = None):
     api.register_blueprint(broker_policy_blp)
     api.register_blueprint(admin_broker_blp)
     api.register_blueprint(admin_currency_blp)
+    api.register_blueprint(admin_fee_cfg_blp)
+    api.register_blueprint(admin_risk_factor_cfg)
 
     register_error_handlers(app)
     return app
