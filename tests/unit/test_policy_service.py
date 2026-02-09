@@ -322,7 +322,7 @@ def test_create_draft_success_adds_policy_and_commits():
     assert created.final_premium == Decimal("123.45")
 
     svc.calc_service.calculate.assert_called_once()
-    args, kwargs = svc.calc_service.calculate.call_args
+    _, kwargs = svc.calc_service.calculate.call_args
     assert kwargs["building"] is building
     assert kwargs["base_premium"] == Decimal("100.00")
 

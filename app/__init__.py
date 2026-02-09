@@ -23,9 +23,6 @@ def create_app(test_config: dict | None = None):
 
     @app.after_request
     def add_pagination_headers(response):
-        """
-        Attach pagination headers set during request processing (if any).
-        """
         headers = getattr(g, "_pagination_headers", None)
         if headers:
             for k, v in headers.items():

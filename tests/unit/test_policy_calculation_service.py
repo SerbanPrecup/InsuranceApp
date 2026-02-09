@@ -2,8 +2,6 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import Mock, call
 
-import pytest
-
 from app.services.policy_calculation_service import PolicyCalculationService
 from app.models import RiskFactorLevel
 

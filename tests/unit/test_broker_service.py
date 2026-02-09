@@ -156,7 +156,7 @@ def test_update_broker_updates_fields_and_commits():
     assert broker.name == "New Name"
     assert broker.email == "new@x.com"
     assert broker.phone is None
-    assert broker.commission_percentage == 2.25
+    assert broker.commission_percentage == pytest.approx(2.25)
     session.commit.assert_called_once()
 
 
