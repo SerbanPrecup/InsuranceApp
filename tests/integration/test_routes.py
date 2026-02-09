@@ -1,4 +1,5 @@
 import uuid
+from datetime import date, timedelta
 
 from tests.helpers import building_payload, client_payload, seed_minimal_geo
 
@@ -164,3 +165,275 @@ def test_routes_error_handlers(client, db_session):
 
     rv3 = client.get("/api/brokers/countries/9999/counties")
     assert rv3.status_code == 404
+
+
+def test_admin_brokers_routes_crud_and_activation(client, db_session):
+    rv = client.post(
+        "/api/admin/brokers",
+        json={
+            "broker_code": _uid("BRK"),
+            "name": "Route Broker",
+            "email": f"broker-{_uid('mail')}@example.test",
+            "phone": "+40700000002",
+            "commission_percentage": 1.0,
+        },
+    )
+    assert rv.status_code == 201, rv.get_json()
+    broker_id = rv.get_json()["id"]
+
+    rv_list = client.get("/api/admin/brokers?page=1&page_size=10")
+    assert rv_list.status_code == 200
+    assert rv_list.headers.get("X-Total-Count") is not None
+    assert rv_list.headers.get("X-Page") == "1"
+    assert rv_list.headers.get("X-Page-Size") == "10"
+    assert any(b["id"] == broker_id for b in rv_list.get_json())
+
+    rv_get = client.get(f"/api/admin/brokers/{broker_id}")
+    assert rv_get.status_code == 200
+    assert rv_get.get_json()["id"] == broker_id
+
+    rv_deact = client.post(f"/api/admin/brokers/{broker_id}/deactivate")
+    assert rv_deact.status_code == 200
+    assert rv_deact.get_json()["status"] == "inactive"
+
+    rv_act = client.post(f"/api/admin/brokers/{broker_id}/activate")
+    assert rv_act.status_code == 200
+    assert rv_act.get_json()["status"] == "active"
+
+
+def test_admin_currencies_routes_crud_and_activation(client, db_session):
+    code = _uid("CUR")[:10]
+    rv = client.post(
+        "/api/admin/currencies",
+        json={
+            "code": code,
+            "name": "Route Currency",
+            "exchange_rate_to_base": "4.95",
+            "is_active": True,
+        },
+    )
+    assert rv.status_code == 201, rv.get_json()
+    currency_id = rv.get_json()["id"]
+
+    rv_list = client.get("/api/admin/currencies?page=1&page_size=10")
+    assert rv_list.status_code == 200
+    assert rv_list.headers.get("X-Total-Count") is not None
+    assert rv_list.headers.get("X-Page") == "1"
+    assert rv_list.headers.get("X-Page-Size") == "10"
+    assert any(c["id"] == currency_id for c in rv_list.get_json())
+
+    rv_get = client.get(f"/api/admin/currencies/{currency_id}")
+    assert rv_get.status_code == 200
+    assert rv_get.get_json()["id"] == currency_id
+
+    rv_active = client.get("/api/admin/currencies/active")
+    assert rv_active.status_code == 200
+    assert any(c["id"] == currency_id for c in rv_active.get_json())
+
+    rv_deact = client.post(f"/api/admin/currencies/{currency_id}/deactivate")
+    assert rv_deact.status_code == 200
+    assert rv_deact.get_json()["is_active"] is False
+
+    rv_act = client.post(f"/api/admin/currencies/{currency_id}/activate")
+    assert rv_act.status_code == 200
+    assert rv_act.get_json()["is_active"] is True
+
+
+def test_admin_fee_configurations_routes(client, db_session):
+    rv = client.post(
+        "/api/admin/fees",
+        json={
+            "name": "Route Fee",
+            "fee_type": "admin_fee",
+            "percentage": "0.10",
+            "effective_from": str(date.today() - timedelta(days=1)),
+            "effective_to": str(date.today() + timedelta(days=30)),
+            "is_active": False,
+        },
+    )
+    assert rv.status_code == 201, rv.get_json()
+    cfg_id = rv.get_json()["id"]
+
+    rv_list = client.get("/api/admin/fees?page=1&page_size=10")
+    assert rv_list.status_code == 200
+    assert rv_list.headers.get("X-Total-Count") is not None
+    assert rv_list.headers.get("X-Page") == "1"
+    assert rv_list.headers.get("X-Page-Size") == "10"
+    assert any(x["id"] == cfg_id for x in rv_list.get_json())
+
+    rv_get = client.get(f"/api/admin/fees/{cfg_id}")
+    assert rv_get.status_code == 200
+    assert rv_get.get_json()["id"] == cfg_id
+
+    rv_active = client.get("/api/admin/fees/active")
+    assert rv_active.status_code == 200
+    active_fees = rv_active.get_json()
+    assert len(active_fees) > 0
+    active_id = active_fees[0]["id"]
+
+    rv_deact = client.post(f"/api/admin/fees/{active_id}/deactivate")
+    assert rv_deact.status_code == 200
+
+    rv_act = client.post(f"/api/admin/fees/{active_id}/activate")
+    assert rv_act.status_code == 200
+
+
+def test_admin_risk_factors_routes(client, db_session):
+    _, _, city = seed_minimal_geo(db_session)
+    db_session.commit()
+
+    rv = client.post(
+        "/api/admin/risk-factors",
+        json={
+            "level": "city",
+            "reference_id": str(city.id),
+            "adjustment_percentage": "0.10",
+            "is_active": False,
+        },
+    )
+    assert rv.status_code == 201, rv.get_json()
+    created = rv.get_json()
+    cfg_id = created["id"]
+
+    rv_list = client.get("/api/admin/risk-factors?page=1&page_size=10")
+    assert rv_list.status_code == 200, rv_list.get_json()
+    assert rv_list.headers.get("X-Total-Count") is not None
+    assert rv_list.headers.get("X-Page") == "1"
+    assert rv_list.headers.get("X-Page-Size") == "10"
+
+    items = rv_list.get_json()
+    assert any(x["id"] == cfg_id for x in items)
+
+    rv_get = client.get(f"/api/admin/risk-factors/{cfg_id}")
+    assert rv_get.status_code == 200, rv_get.get_json()
+    assert rv_get.get_json()["id"] == cfg_id
+
+    active_item = next((x for x in items if x.get("is_active") is True), None)
+
+    if active_item:
+        active_id = active_item["id"]
+
+        rv_deact = client.post(f"/api/admin/risk-factors/{active_id}/deactivate")
+        assert rv_deact.status_code == 200, rv_deact.get_json()
+        assert rv_deact.get_json()["is_active"] is False
+
+        rv_act = client.post(f"/api/admin/risk-factors/{active_id}/activate")
+        assert rv_act.status_code == 200, rv_act.get_json()
+        assert rv_act.get_json()["is_active"] is True
+
+    else:
+        rv_act = client.post(f"/api/admin/risk-factors/{cfg_id}/activate")
+        assert rv_act.status_code in (200, 409), rv_act.get_json()
+
+        if rv_act.status_code == 200:
+            assert rv_act.get_json()["is_active"] is True
+
+            rv_deact = client.post(f"/api/admin/risk-factors/{cfg_id}/deactivate")
+            assert rv_deact.status_code == 200, rv_deact.get_json()
+            assert rv_deact.get_json()["is_active"] is False
+
+
+def test_policies_routes_create_list_get_activate_cancel(client, db_session):
+    _, _, city = seed_minimal_geo(db_session)
+    db_session.commit()
+
+    rv_broker = client.post(
+        "/api/admin/brokers",
+        json={
+            "broker_code": _uid("BRK"),
+            "name": "Policy Broker",
+            "email": f"pb-{_uid('mail')}@example.test",
+            "phone": "+40700000001",
+            "commission_percentage": 1.0,
+        },
+    )
+    assert rv_broker.status_code == 201
+    broker_id = rv_broker.get_json()["id"]
+
+    code = _uid("CUR")[:10]
+    rv_cur = client.post(
+        "/api/admin/currencies",
+        json={
+            "code": code,
+            "name": "Policy Currency",
+            "exchange_rate_to_base": "4.95",
+            "is_active": True,
+        },
+    )
+    assert rv_cur.status_code == 201
+    currency_id = rv_cur.get_json()["id"]
+
+    rv_fee = client.post(
+        "/api/admin/fees",
+        json={
+            "name": "Policy Fee",
+            "fee_type": "admin_fee",
+            "percentage": "0.10",
+            "effective_from": str(date.today() - timedelta(days=1)),
+            "effective_to": str(date.today() + timedelta(days=365)),
+            "is_active": False,
+        },
+    )
+    assert rv_fee.status_code == 201
+
+    rv_client = client.post(
+        "/api/brokers/clients",
+        json=client_payload(
+            identifier=_uid("POL-CL"),
+            name="Policy Owner",
+            email=f"owner-{_uid('mail')}@example.test",
+        ),
+    )
+    assert rv_client.status_code == 201
+    client_id = rv_client.get_json()["id"]
+
+    rv_build = client.post(
+        f"/api/brokers/clients/{client_id}/buildings",
+        json=building_payload(city.id, insured_value="150000"),
+    )
+    assert rv_build.status_code == 201
+    building_id = rv_build.get_json()["id"]
+
+    start_date = date.today() + timedelta(days=1)
+    end_date = start_date + timedelta(days=30)
+
+    rv_create = client.post(
+        "/api/brokers/policies",
+        json={
+            "client_id": client_id,
+            "building_id": building_id,
+            "broker_id": broker_id,
+            "currency_id": currency_id,
+            "base_premium": "100.00",
+            "start_date": str(start_date),
+            "end_date": str(end_date),
+        },
+    )
+    assert rv_create.status_code == 201, rv_create.get_json()
+    policy_id = rv_create.get_json()["id"]
+    assert rv_create.get_json()["status"] == "draft"
+
+    rv_list = client.get("/api/brokers/policies?page=1&pageSize=10")
+    assert rv_list.status_code == 200
+    assert rv_list.headers.get("X-Total-Count") is not None
+    assert rv_list.headers.get("X-Page") == "1"
+    assert rv_list.headers.get("X-Page-Size") == "10"
+    assert any(p["id"] == policy_id for p in rv_list.get_json())
+
+    rv_get = client.get(f"/api/brokers/policies/{policy_id}")
+    assert rv_get.status_code == 200
+    assert rv_get.get_json()["id"] == policy_id
+
+    rv_act = client.post(f"/api/brokers/policies/{policy_id}/activate")
+    assert rv_act.status_code == 200, rv_act.get_json()
+    assert rv_act.get_json()["status"] == "active"
+    assert rv_act.get_json()["activated_at"] is not None
+
+    rv_cancel = client.post(
+        f"/api/brokers/policies/{policy_id}/cancel",
+        json={"reason": "client request"},
+    )
+    assert rv_cancel.status_code == 200, rv_cancel.get_json()
+    assert rv_cancel.get_json()["status"] == "cancelled"
+    assert rv_cancel.get_json()["cancelled_at"] is not None
+    assert rv_cancel.get_json()["cancellation_reason"] == "client request"
