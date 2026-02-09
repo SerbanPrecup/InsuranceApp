@@ -27,6 +27,7 @@ class BuildingService:
         limit, offset = self._to_limit_offset(page, page_size)
 
         if not self.client_repo.get_by_id(client_id):
+            logger.info("Client not found client_id=%s", client_id)
             raise NotFoundError("Client", client_id)
 
         return self.repo.list_for_client_paginated(client_id, limit, offset)
@@ -34,11 +35,13 @@ class BuildingService:
     def get_building_by_id(self, building_id: int):
         building = self.repo.get_by_id(building_id)
         if not building:
+            logger.info("Building not found building_id=%s", building_id)
             raise NotFoundError("Building", building_id)
         return building
 
     def create_building_for_client(self, client_id: int, data: dict) -> BuildingModel:
         if not self.client_repo.get_by_id(client_id):
+            logger.info("Client not found client_id=%s", client_id)
             raise NotFoundError("Client", client_id)
 
         insured_value = data.get("insured_value")
@@ -75,18 +78,36 @@ class BuildingService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while creating building client_id=%s city_id=%s",
+                client_id,
+                data.get("city_id"),
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error (invalid city_id or other constraint)."
             ) from exc
 
+        logger.info(
+            "Created building id=%s client_id=%s city_id=%s insured_value=%s building_type=%s",
+            building.id,
+            building.owner_id,
+            building.city_id,
+            building.insured_value,
+            building.building_type.value,
+        )
         return building
 
     def update_building(self, building_id: int, data: dict) -> BuildingModel:
         building = self.repo.get_by_id(building_id)
         if not building:
+            logger.info("Building not found building_id=%s", building_id)
             raise NotFoundError("Building", building_id)
         if "owner_id" in data:
+            logger.info(
+                "Attempt to change building owner building_id=%s",
+                building_id,
+            )
             raise ValidationError("Building owner cannot be changed.")
 
         for field in ("street", "number"):
@@ -128,9 +149,18 @@ class BuildingService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while updating building id=%s",
+                building_id,
+            )
             self.session.rollback()
             raise ValidationError("Integrity error.") from exc
 
+        logger.info(
+            "Updated building id=%s fields=%s",
+            building.id,
+            list(data.keys()),
+        )
         return building
 
     @staticmethod

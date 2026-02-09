@@ -7,6 +7,7 @@ from app.repositories.currency_repository import CurrencyRepository
 from app.services.errors import ValidationError, NotFoundError, ConflictError
 
 logger = logging.getLogger(__name__)
+CURRENCY_NOT_FOUND_LOG = "Currency not found currency_id=%s"
 
 
 class CurrencyService:
@@ -40,6 +41,7 @@ class CurrencyService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception("IntegrityError while creating currency code=%s", code)
             self.session.rollback()
             raise ValidationError("Integrity error while creating currency.") from exc
 
@@ -49,6 +51,7 @@ class CurrencyService:
     def update_currency(self, currency_id: int, data: dict) -> CurrencyModel:
         currency = self.repo.get_by_id(currency_id)
         if not currency:
+            logger.info(CURRENCY_NOT_FOUND_LOG, currency_id)
             raise NotFoundError("Currency", currency_id)
 
         if "code" in data:
@@ -63,6 +66,10 @@ class CurrencyService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while updating currency id=%s",
+                currency_id,
+            )
             self.session.rollback()
             raise ValidationError("Integrity error while updating currency.") from exc
 
@@ -72,6 +79,7 @@ class CurrencyService:
     def get_currency_by_id(self, currency_id: int) -> CurrencyModel:
         currency = self.repo.get_by_id(currency_id)
         if not currency:
+            logger.info(CURRENCY_NOT_FOUND_LOG, currency_id)
             raise NotFoundError("Currency", currency_id)
         return currency
 
@@ -97,13 +105,19 @@ class CurrencyService:
 
         currency.is_active = True
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception("Error while activating currency id=%s", currency.id)
+            self.session.rollback()
+            raise
         logger.info("Activated currency id=%s code=%s", currency.id, currency.code)
         return currency
 
     def deactivate_currency(self, currency_id: int) -> CurrencyModel:
         currency = self.repo.get_by_id(currency_id)
         if not currency:
+            logger.info(CURRENCY_NOT_FOUND_LOG, currency_id)
             raise NotFoundError("Currency", currency_id)
 
         if not currency.is_active:
@@ -111,7 +125,12 @@ class CurrencyService:
 
         currency.is_active = False
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception("Error while deactivating currency id=%s", currency.id)
+            self.session.rollback()
+            raise
         logger.info("Deactivated currency id=%s code=%s", currency.id, currency.code)
         return currency
 

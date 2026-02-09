@@ -108,7 +108,19 @@ class PolicyService:
         )
 
         self.policy_repo.add(policy)
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception(
+                "Error while creating draft policy policy_number=%s client_id=%s building_id=%s broker_id=%s currency_id=%s",
+                policy.policy_number,
+                client_id,
+                building_id,
+                broker_id,
+                currency_id,
+            )
+            self.session.rollback()
+            raise
 
         logger.info(
             "Created draft policy policy_number=%s client_id=%s building_id=%s broker_id=%s",
@@ -122,6 +134,7 @@ class PolicyService:
     def activate(self, policy_id: int) -> PolicyModel:
         policy = self.policy_repo.get_by_id(policy_id)
         if not policy:
+            logger.info("Policy not found policy_id=%s", policy_id)
             raise NotFoundError("Policy", policy_id)
 
         if policy.status != PolicyStatus.draft:
@@ -135,6 +148,11 @@ class PolicyService:
 
         broker = self.broker_repo.get_by_id(policy.broker_id)
         if not broker:
+            logger.info(
+                "Broker not found broker_id=%s policy_id=%s",
+                policy.broker_id,
+                policy_id,
+            )
             raise NotFoundError("Broker", policy.broker_id)
 
         if broker.status != BrokerStatus.active:
@@ -162,7 +180,16 @@ class PolicyService:
         policy.status = PolicyStatus.active
         policy.activated_at = datetime.now(timezone.utc)
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception(
+                "Error while activating policy id=%s policy_number=%s",
+                policy.id,
+                policy.policy_number,
+            )
+            self.session.rollback()
+            raise
         logger.info(
             "Activated policy id=%s policy_number=%s", policy.id, policy.policy_number
         )
@@ -171,6 +198,7 @@ class PolicyService:
     def cancel(self, policy_id: int, *, reason: str) -> PolicyModel:
         policy = self.policy_repo.get_by_id(policy_id)
         if not policy:
+            logger.info("Policy not found policy_id=%s", policy_id)
             raise NotFoundError("Policy", policy_id)
 
         if policy.status != PolicyStatus.active:
@@ -183,7 +211,16 @@ class PolicyService:
         policy.cancelled_at = datetime.now(timezone.utc)
         policy.cancellation_reason = reason.strip()
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception(
+                "Error while cancelling policy id=%s policy_number=%s",
+                policy.id,
+                policy.policy_number,
+            )
+            self.session.rollback()
+            raise
         logger.info(
             "Cancelled policy id=%s policy_number=%s", policy.id, policy.policy_number
         )

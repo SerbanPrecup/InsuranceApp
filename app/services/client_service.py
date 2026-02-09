@@ -24,6 +24,10 @@ class ClientService:
             raise ValidationError("identifier is required.")
 
         if self.repo.get_by_identifier(identifier):
+            logger.info(
+                "Create client conflict: identifier already exists identifier=%s",
+                identifier,
+            )
             raise ConflictError("identifier", "identifier already exists.")
 
         email = data.get("email")
@@ -51,19 +55,34 @@ class ClientService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while creating client identifier=%s",
+                identifier,
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error (duplicate identifier or invalid data)."
             ) from exc
 
+        logger.info(
+            "Created client id=%s identifier=%s client_type=%s",
+            client.id,
+            client.identifier,
+            client.client_type.value,
+        )
         return client
 
     def update_client(self, client_id: int, data: dict) -> ClientModel:
         client = self.repo.get_by_id(client_id)
         if not client:
+            logger.info("Client not found client_id=%s", client_id)
             raise NotFoundError("Client", client_id)
 
         if "identifier" in data:
+            logger.info(
+                "Attempt to change client identifier client_id=%s",
+                client_id,
+            )
             raise ValidationError("Client identifier cannot be changed.")
 
         for field in ("name", "email", "phone", "address"):
@@ -81,9 +100,18 @@ class ClientService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while updating client id=%s",
+                client_id,
+            )
             self.session.rollback()
             raise ValidationError("Integrity error.") from exc
 
+        logger.info(
+            "Updated client id=%s fields=%s",
+            client.id,
+            list(data.keys()),
+        )
         return client
 
     def get_client_by_id(self, client_id: int) -> ClientModel:

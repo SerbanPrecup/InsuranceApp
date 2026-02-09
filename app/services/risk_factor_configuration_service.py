@@ -11,6 +11,10 @@ from app.repositories.risk_factor_configuration_repository import (
 )
 
 logger = logging.getLogger(__name__)
+RISK_FACTOR_NOT_FOUND_LOG = "RiskFactorConfiguration not found cfg_id=%s"
+RISK_FACTOR_DUPLICATE_ACTIVE_LOG = (
+    "Risk factor active duplicate level=%s reference_id=%s exclude_id=%s"
+)
 
 
 class RiskFactorConfigurationService:
@@ -65,6 +69,12 @@ class RiskFactorConfigurationService:
         if is_active and self._has_active_duplicate(
             level=level, reference_id=reference_id
         ):
+            logger.info(
+                RISK_FACTOR_DUPLICATE_ACTIVE_LOG,
+                level.value,
+                reference_id,
+                None,
+            )
             raise ConflictError(
                 "risk_factor_configuration",
                 "an active risk factor already exists for this level and reference_id.",
@@ -82,6 +92,11 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while creating risk factor level=%s reference_id=%s",
+                level.value,
+                reference_id,
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error while creating risk factor."
@@ -95,6 +110,7 @@ class RiskFactorConfigurationService:
     ) -> RiskFactorConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
+            logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
             raise NotFoundError("RiskFactorConfiguration", cfg_id)
 
         allowed_fields = ("level", "reference_id", "adjustment_percentage", "is_active")
@@ -113,6 +129,12 @@ class RiskFactorConfigurationService:
         if cfg.is_active and self._has_active_duplicate(
             level=cfg.level, reference_id=cfg.reference_id, exclude_id=cfg.id
         ):
+            logger.info(
+                RISK_FACTOR_DUPLICATE_ACTIVE_LOG,
+                cfg.level.value,
+                cfg.reference_id,
+                cfg.id,
+            )
             raise ConflictError(
                 "risk_factor_configuration",
                 "an active risk factor already exists for this level and reference_id.",
@@ -121,6 +143,10 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while updating risk factor id=%s",
+                cfg_id,
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error while updating risk factor."
@@ -132,6 +158,7 @@ class RiskFactorConfigurationService:
     def deactivate_risk_factor(self, cfg_id: int) -> RiskFactorConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
+            logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
             raise NotFoundError("RiskFactorConfiguration", cfg_id)
 
         if not cfg.is_active:
@@ -142,6 +169,10 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while deactivating risk factor id=%s",
+                cfg_id,
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error while deactivating risk factor."
@@ -153,6 +184,7 @@ class RiskFactorConfigurationService:
     def activate_risk_factor(self, cfg_id: int) -> RiskFactorConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
+            logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
             raise NotFoundError("RiskFactorConfiguration", cfg_id)
 
         if cfg.is_active:
@@ -163,6 +195,12 @@ class RiskFactorConfigurationService:
             reference_id=cfg.reference_id,
             exclude_id=cfg.id,
         ):
+            logger.info(
+                RISK_FACTOR_DUPLICATE_ACTIVE_LOG,
+                cfg.level.value,
+                cfg.reference_id,
+                cfg.id,
+            )
             raise ConflictError(
                 "risk_factor_configuration",
                 "another active risk factor exists for the same level and reference_id.",
@@ -173,6 +211,10 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while activating risk factor id=%s",
+                cfg_id,
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error while activating risk factor."

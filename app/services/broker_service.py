@@ -10,6 +10,7 @@ from app.repositories.broker_repository import BrokerRepository
 from app.services.errors import NotFoundError, ValidationError, ConflictError
 
 logger = logging.getLogger(__name__)
+BROKER_NOT_FOUND_LOG = "Broker not found broker_id=%s"
 
 
 class BrokerService:
@@ -25,6 +26,10 @@ class BrokerService:
         broker_code = broker_code.strip()
 
         if self.broker_repo.get_by_code(broker_code):
+            logger.info(
+                "Create broker conflict: broker_code already exists broker_code=%s",
+                broker_code,
+            )
             raise ConflictError("broker_code", "broker_code already exists.")
 
         name = data.get("name")
@@ -59,6 +64,10 @@ class BrokerService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while creating broker broker_code=%s",
+                broker_code,
+            )
             self.session.rollback()
             raise ValidationError(
                 "Integrity error (duplicate broker_code or invalid data)."
@@ -75,9 +84,14 @@ class BrokerService:
     def update_broker(self, broker_id: int, data: dict) -> BrokerModel:
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
+            logger.info(BROKER_NOT_FOUND_LOG, broker_id)
             raise NotFoundError("Broker", broker_id)
 
         if "broker_code" in data:
+            logger.info(
+                "Attempt to change broker_code broker_id=%s",
+                broker_id,
+            )
             raise ValidationError("Broker code cannot be changed.")
 
         if "name" in data and data["name"] is not None:
@@ -104,6 +118,10 @@ class BrokerService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while updating broker id=%s",
+                broker_id,
+            )
             self.session.rollback()
             raise ValidationError("Integrity error.") from exc
 
@@ -113,19 +131,26 @@ class BrokerService:
     def get_broker_by_id(self, broker_id: int) -> BrokerModel:
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
+            logger.info(BROKER_NOT_FOUND_LOG, broker_id)
             raise NotFoundError("broker", broker_id)
         return broker
 
     def activate(self, broker_id: int) -> BrokerModel:
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
+            logger.info(BROKER_NOT_FOUND_LOG, broker_id)
             raise NotFoundError("Broker", broker_id)
 
         if broker.status == BrokerStatus.active:
             return broker
 
         broker.status = BrokerStatus.active
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception("Error while activating broker id=%s", broker.id)
+            self.session.rollback()
+            raise
 
         logger.info(
             "Activated broker id=%s broker_code=%s", broker.id, broker.broker_code
@@ -135,13 +160,19 @@ class BrokerService:
     def deactivate(self, broker_id: int) -> BrokerModel:
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
+            logger.info(BROKER_NOT_FOUND_LOG, broker_id)
             raise NotFoundError("Broker", broker_id)
 
         if broker.status == BrokerStatus.inactive:
             return broker
 
         broker.status = BrokerStatus.inactive
-        self.session.commit()
+        try:
+            self.session.commit()
+        except Exception:
+            logger.exception("Error while deactivating broker id=%s", broker.id)
+            self.session.rollback()
+            raise
 
         logger.info(
             "Deactivated broker id=%s broker_code=%s", broker.id, broker.broker_code
