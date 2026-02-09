@@ -35,30 +35,30 @@ class PolicyCalculationService:
         at_date: date,
     ) -> PremiumCalculationResult:
         fees = self.fee_repo.list_active(at_date=at_date)
-        fee_pct = sum((f.percentage for f in fees), Decimal("0"))
+        fee_fraction = sum((f.percentage for f in fees), Decimal("0"))
 
         city_id = str(building.city_id)
         county_id = str(building.city.county_id) if building.city else None
         country_id = str(building.city.county.country_id) if building.city else None
         btype = building.building_type.value
 
-        risk_pct = Decimal("0")
+        risk_fraction = Decimal("0")
 
-        risk_pct += self._sum_risks(RiskFactorLevel.city, city_id)
+        risk_fraction += self._sum_risks(RiskFactorLevel.city, city_id)
         if county_id:
-            risk_pct += self._sum_risks(RiskFactorLevel.county, county_id)
+            risk_fraction += self._sum_risks(RiskFactorLevel.county, county_id)
         if country_id:
-            risk_pct += self._sum_risks(RiskFactorLevel.country, country_id)
-        risk_pct += self._sum_risks(RiskFactorLevel.building_type, btype)
+            risk_fraction += self._sum_risks(RiskFactorLevel.country, country_id)
+        risk_fraction += self._sum_risks(RiskFactorLevel.building_type, btype)
 
-        total_pct = fee_pct + risk_pct
+        total_fraction = fee_fraction + risk_fraction
 
-        final_prem = (
-            base_premium * (Decimal("1") + (total_pct / Decimal("100")))
-        ).quantize(Decimal("0.01"))
+        final_prem = (base_premium * (Decimal("1") + total_fraction)).quantize(
+            Decimal("0.01")
+        )
         return PremiumCalculationResult(
             base_premium=base_premium,
-            total_percentage=total_pct,
+            total_percentage=total_fraction,
             final_premium=final_prem,
         )
 

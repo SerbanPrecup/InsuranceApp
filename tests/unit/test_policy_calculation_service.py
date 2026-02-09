@@ -73,14 +73,14 @@ def test_calculate_applies_fees_and_risks_and_rounds_to_2dp():
     fee_repo = Mock()
     risk_repo = Mock()
 
-    fee_repo.list_active.return_value = [_mk_fee("10"), _mk_fee("2.5")]
+    fee_repo.list_active.return_value = [_mk_fee("0.10"), _mk_fee("0.025")]
 
     def risk_side_effect(level, ref):
         mapping = {
-            (RiskFactorLevel.city, "10"): [_mk_risk("1")],
-            (RiskFactorLevel.county, "20"): [_mk_risk("0.5")],
-            (RiskFactorLevel.country, "30"): [_mk_risk("-0.25")],
-            (RiskFactorLevel.building_type, "residential"): [_mk_risk("2")],
+            (RiskFactorLevel.city, "10"): [_mk_risk("0.01")],
+            (RiskFactorLevel.county, "20"): [_mk_risk("0.005")],
+            (RiskFactorLevel.country, "30"): [_mk_risk("-0.0025")],
+            (RiskFactorLevel.building_type, "residential"): [_mk_risk("0.02")],
         }
         return mapping.get((level, ref), [])
 
@@ -92,7 +92,7 @@ def test_calculate_applies_fees_and_risks_and_rounds_to_2dp():
 
     res = svc.calculate(base_premium=Decimal("123.45"), building=building, at_date=at)
 
-    assert res.total_percentage == Decimal("15.75")
+    assert res.total_percentage == Decimal("0.1575")
     assert res.final_premium == Decimal("142.89")
 
     fee_repo.list_active.assert_called_once_with(at_date=at)
