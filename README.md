@@ -1,49 +1,129 @@
-# InsuranceApp Backend (Sprint 1)
+# InsuranceApp Backend
 
-Backend service for a Romanian insurance company. Sprint 1 covers clients, buildings, and geography.
+Backend service for a Romanian insurance company that manages building insurance policies. The project is developed incrementally, following an API-first approach and clean architecture principles.
 
-## Scope (Sprint 1)
+This README reflects the functionality implemented up to **Sprint 2**.
 
-In scope:
-- Clients (create, update, search, view details)
-- Buildings (create, update, list by client, view details)
-- Geography (countries, counties, cities)
+---
 
-Out of scope for this sprint:
-- Policies
-- Brokers and administrators
-- Metadata and reports
+## Project Overview
 
-## Features
+The system serves two main user groups:
 
-- REST API for brokers
-- Validation with clear error messages
-- Pagination with response headers
-- Centralized error handling
-- Logging to console and file
+**Brokers**
+
+* Manage clients and their buildings
+* Create and manage insurance policies
+
+**Administrators**
+
+* Manage metadata (currencies, fees, risk factors)
+* Manage brokers (activate/deactivate)
+* Access aggregated reports (future sprint)
+
+The backend exposes a REST API designed to be easy to extend, test, and maintain.
+
+---
+
+## Scope by Sprint
+
+### Sprint 1 – Core Domain
+
+Implemented:
+
+* Clients (CRUD, search)
+* Buildings (CRUD, list by client)
+* Geography (countries, counties, cities)
+* Pagination with response headers
+* Centralized validation and error handling
+* Logging (console + file)
+
+Out of scope:
+
+* Policies
+* Brokers & administrators
+* Metadata and reports
+
+---
+
+### Sprint 2 – Policies, Brokers & Metadata
+
+New functionality added:
+
+**Policies**
+
+* Create draft policies
+* Automatic premium calculation
+* Activate and cancel policies
+* Policy status lifecycle: Draft → Active → Cancelled
+* List and view policies with filters
+
+**Brokers**
+
+* Broker entity with status (Active / Inactive)
+* Broker commission percentage
+* Broker validation in policy creation
+
+**Admin Metadata**
+
+* Currencies
+* Fee configurations
+* Risk factor configurations
+
+**Business Logic**
+
+* Centralized policy calculation service
+* Percentage-based premium adjustments
+* Date-based activation rules
+
+---
+
+## Key Features
+
+* RESTful API using Flask + Flask-Smorest
+* Clear separation of layers:
+
+  * Models (domain)
+  * Repositories (data access)
+  * Services (business logic)
+  * Routes (Web API)
+* Marshmallow schemas for validation and serialization
+* Pagination via HTTP headers
+* Centralized error handling
+* Structured logging
+
+---
 
 ## Tech Stack
 
-- Python 3.11+
-- Flask + Flask-Smorest
-- SQLAlchemy + Flask-Migrate
-- Marshmallow for validation
-- Pytest for tests
+* Python 3.11+
+* Flask
+* Flask-Smorest
+* SQLAlchemy
+* Flask-Migrate
+* Marshmallow
+* PostgreSQL
+* Pytest
+
+---
 
 ## Requirements
 
-- Python 3.11+
-- Pip
-- Docker (optional, for local PostgreSQL)
+* Python 3.11+
+* Pip
+* Docker (optional, for local PostgreSQL)
+
+---
 
 ## Configuration
 
 Environment variables:
-- DATABASE_URL (required) – SQLAlchemy connection string
-- LOG_LEVEL (optional, default: INFO)
-- LOG_DIR (optional, default: logs)
 
-Example DATABASE_URL:
+* `DATABASE_URL` (required)
+* `LOG_LEVEL` (optional, default: INFO)
+* `LOG_DIR` (optional, default: logs)
+
+Example:
 
 ```
 postgresql://<user>:<password>@localhost:5432/insurance
@@ -55,76 +135,121 @@ Windows PowerShell:
 $env:DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
 ```
 
-Linux/macOS:
+Linux / macOS:
 
 ```
 export DATABASE_URL="postgresql://<user>:<password>@localhost:5432/insurance"
 ```
 
+---
+
 ## Setup
 
-1. Create and activate a virtual environment.
+1. Create and activate a virtual environment
 2. Install dependencies:
 
 ```
 pip install -r requirements.txt
 ```
 
-## Database (optional Docker)
+3. Apply migrations:
 
-Start a local PostgreSQL container:
+```
+flask db upgrade
+```
+
+---
+
+## Database (Optional – Docker)
+
+Start a local PostgreSQL instance:
 
 ```
 docker compose up -d
 ```
 
-## Optional seed for geography
+---
 
-The seed script loads .env automatically:
+## Seed Data
+
+Seed initial geography data:
 
 ```
 python -m scripts.seed_geography
 ```
 
-## Run the app
+---
+
+## Run the Application
 
 ```
 flask --env-file .env --app run run
 ```
 
-The API will be available at http://localhost:5000.
+API available at:
 
-## API Endpoints (Broker)
+```
+http://localhost:5000
+```
 
-Clients:
-- GET /api/brokers/clients?name=&identifier=&page=&page_size=
-- GET /api/brokers/clients/{clientId}
-- POST /api/brokers/clients
-- PUT /api/brokers/clients/{clientId}
+---
 
-Buildings:
-- GET /api/brokers/clients/{clientId}/buildings?page=&page_size=
-- GET /api/brokers/buildings/{buildingId}
-- POST /api/brokers/clients/{clientId}/buildings
-- PUT /api/brokers/buildings/{buildingId}
+## API Endpoints (High-Level)
 
-Geography:
-- GET /api/brokers/countries?page=&page_size=
-- GET /api/brokers/countries/{countryId}/counties?page=&page_size=
-- GET /api/brokers/counties/{countyId}/cities?page=&page_size=
+### Broker – Clients
+
+* GET `/api/brokers/clients`
+* GET `/api/brokers/clients/{id}`
+* POST `/api/brokers/clients`
+* PUT `/api/brokers/clients/{id}`
+
+### Broker – Buildings
+
+* GET `/api/brokers/clients/{clientId}/buildings`
+* GET `/api/brokers/buildings/{id}`
+* POST `/api/brokers/clients/{clientId}/buildings`
+* PUT `/api/brokers/buildings/{id}`
+
+### Broker – Policies
+
+* GET `/api/brokers/policies`
+* GET `/api/brokers/policies/{id}`
+* POST `/api/brokers/policies` (create draft)
+* POST `/api/brokers/policies/{id}/activate`
+* POST `/api/brokers/policies/{id}/cancel`
+
+### Admin – Metadata
+
+* GET / POST / PUT `/api/admin/currencies`
+* GET / POST / PUT `/api/admin/fees`
+* GET / POST / PUT `/api/admin/risk-factors`
+
+### Admin – Brokers
+
+* GET `/api/admin/brokers`
+* POST `/api/admin/brokers`
+* PUT `/api/admin/brokers/{id}`
+* POST `/api/admin/brokers/{id}/activate`
+* POST `/api/admin/brokers/{id}/deactivate`
+
+---
 
 ## Pagination
 
-List endpoints return these headers:
-- X-Total-Count
-- X-Page
-- X-Page-Size
+List endpoints return:
+
+* `X-Total-Count`
+* `X-Page`
+* `X-Page-Size`
 
 Defaults:
-- Clients and buildings: page_size=20
-- Geography: page_size=100
 
-## Tests
+* Clients, buildings, policies: `page_size=20`
+* Geography: `page_size=100`
+
+---
+
+## Testing
 
 Run all tests with coverage:
 
@@ -132,9 +257,31 @@ Run all tests with coverage:
 pytest --cov=app
 ```
 
-Tests use an in-memory SQLite database, so no external database is required.
+* Unit tests validate business logic and services
+* Integration tests validate API flows and persistence
+* Tests use an isolated test database (SQLite or test PostgreSQL)
+
+---
+
+## Code Quality Notes
+
+* Business logic is isolated from routes
+* Validation is enforced at schema and service level
+* Errors return clear, consistent messages
+* Logging covers key domain events
+
+---
+
+## Roadmap (Next Sprints)
+
+* Admin reporting endpoints
+* Aggregated policy statistics
+* Authentication & authorization
+* Currency conversion in reports
+* Exportable reports
+
+---
 
 ## Notes
 
-- This sprint does not include policies, brokers, or admin features.
-- Validation rules include required fields and positive numeric values.
+This project is designed as a learning-focused but production-style backend, emphasizing clarity, correctness, and extensibility.
