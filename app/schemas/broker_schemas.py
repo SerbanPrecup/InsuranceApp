@@ -18,7 +18,7 @@ class PlainBrokerSchema(Schema):
         required=False,
         allow_none=True,
         as_string=True,
-        validate=validate.Range(min=0, max=100),
+        validate=validate.Range(min=-1, max=1),
     )
 
 
@@ -48,7 +48,7 @@ class BrokerCreateSchema(Schema):
     commission_percentage = fields.Decimal(
         required=True,
         allow_none=True,
-        validate=validate.Range(min=0, max=100),
+        validate=validate.Range(min=-1, max=1),
     )
 
 
@@ -68,5 +68,5 @@ class BrokerUpdateSchema(Schema):
         required=False,
         allow_none=True,
         as_string=True,
-        validate=validate.Range(min=0, max=100),
+        validate=validate.Range(min=-1, max=1),
     )
