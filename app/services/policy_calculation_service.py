@@ -33,6 +33,7 @@ class PolicyCalculationService:
         base_premium: Decimal,
         building: BuildingModel,
         at_date: date,
+        broker_commission_percentage: Decimal | None = None,
     ) -> PremiumCalculationResult:
         fees = self.fee_repo.list_active(at_date=at_date)
         fee_fraction = sum((f.percentage for f in fees), Decimal("0"))
@@ -51,7 +52,9 @@ class PolicyCalculationService:
             risk_fraction += self._sum_risks(RiskFactorLevel.country, country_id)
         risk_fraction += self._sum_risks(RiskFactorLevel.building_type, btype)
 
-        total_fraction = fee_fraction + risk_fraction
+        broker_fraction = broker_commission_percentage or Decimal("0")
+
+        total_fraction = fee_fraction + risk_fraction + broker_fraction
 
         final_prem = (base_premium * (Decimal("1") + total_fraction)).quantize(
             Decimal("0.01")

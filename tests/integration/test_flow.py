@@ -14,7 +14,7 @@ def test_full_flow_client_building_policy(client, db_session):
             "name": "Integration Broker",
             "email": "broker@test.com",
             "phone": "+40700000003",
-            "commission_percentage": 1.0,
+            "commission_percentage": 0.01,
         },
     )
     assert rv.status_code == 201, rv.get_json()

@@ -175,7 +175,7 @@ def test_admin_brokers_routes_crud_and_activation(client, db_session):
             "name": "Route Broker",
             "email": f"broker-{_uid('mail')}@example.test",
             "phone": "+40700000002",
-            "commission_percentage": 1.0,
+            "commission_percentage": 0.01,
         },
     )
     assert rv.status_code == 201, rv.get_json()
@@ -344,7 +344,7 @@ def test_policies_routes_create_list_get_activate_cancel(client, db_session):
             "name": "Policy Broker",
             "email": f"pb-{_uid('mail')}@example.test",
             "phone": "+40700000001",
-            "commission_percentage": 1.0,
+            "commission_percentage": 0.01,
         },
     )
     assert rv_broker.status_code == 201

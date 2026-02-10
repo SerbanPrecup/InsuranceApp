@@ -23,7 +23,7 @@ def _mk_broker(
     email="a@b.com",
     phone="123",
     status=BrokerStatus.active,
-    commission_percentage=5.00,
+    commission_percentage=0.05,
 ):
     b = Mock()
     b.id = broker_id
@@ -87,7 +87,7 @@ def test_create_broker_trims_optional_fields_and_commits():
             "name": "  Broker Name  ",
             "email": "  test@example.com  ",
             "phone": "   ",
-            "commission_percentage": 3.50,
+            "commission_percentage": 0.035,
         }
     )
 
@@ -139,7 +139,7 @@ def test_update_broker_name_cannot_be_empty():
 
 def test_update_broker_updates_fields_and_commits():
     svc, session = _mk_service_with_mocks()
-    broker = _mk_broker(email="old@x.com", phone="111", commission_percentage=1.00)
+    broker = _mk_broker(email="old@x.com", phone="111", commission_percentage=0.01)
     svc.broker_repo.get_by_id.return_value = broker
 
     res = svc.update_broker(
@@ -148,7 +148,7 @@ def test_update_broker_updates_fields_and_commits():
             "name": "  New Name ",
             "email": "  new@x.com ",
             "phone": "   ",
-            "commission_percentage": 2.25,
+            "commission_percentage": 0.0225,
         },
     )
 
@@ -156,7 +156,7 @@ def test_update_broker_updates_fields_and_commits():
     assert broker.name == "New Name"
     assert broker.email == "new@x.com"
     assert broker.phone is None
-    assert broker.commission_percentage == pytest.approx(2.25)
+    assert broker.commission_percentage == pytest.approx(0.0225)
     session.commit.assert_called_once()
 
 

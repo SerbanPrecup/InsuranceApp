@@ -5,7 +5,7 @@ BROKER_STATUS = ["active", "inactive"]
 
 class PlainBrokerSchema(Schema):
     id = fields.Int(dump_only=True)
-    broker_code = fields.Str(dump_only=True, validate=validate.Length(min=1, max=50))
+    broker_code = fields.Str(dump_only=True)
     name = fields.Str(required=True, validate=validate.Length(min=1, max=200))
     email = fields.Email(
         required=False, allow_none=True, validate=validate.Length(max=100)
@@ -18,7 +18,7 @@ class PlainBrokerSchema(Schema):
         required=False,
         allow_none=True,
         as_string=True,
-        validate=validate.Range(min=-1, max=1),
+        validate=validate.Range(min=0, max=1),
     )
 
 
@@ -48,7 +48,7 @@ class BrokerCreateSchema(Schema):
     commission_percentage = fields.Decimal(
         required=True,
         allow_none=True,
-        validate=validate.Range(min=-1, max=1),
+        validate=validate.Range(min=0, max=1),
     )
 
 
@@ -68,5 +68,5 @@ class BrokerUpdateSchema(Schema):
         required=False,
         allow_none=True,
         as_string=True,
-        validate=validate.Range(min=-1, max=1),
+        validate=validate.Range(min=0, max=1),
     )

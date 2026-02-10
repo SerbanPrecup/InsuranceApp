@@ -79,7 +79,7 @@ def broker_payload(
     name="Test Broker",
     email=None,
     phone="+40700000000",
-    commission_percentage=1.00,
+    commission_percentage=0.01,
 ):
     return {
         "broker_code": broker_code or uniq("BRK", max_len=20),

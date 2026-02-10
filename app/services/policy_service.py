@@ -92,6 +92,7 @@ class PolicyService:
             base_premium=base_premium,
             building=building,
             at_date=date.today(),
+            broker_commission_percentage=broker.commission_percentage,
         )
 
         policy = PolicyModel(
@@ -173,7 +174,10 @@ class PolicyService:
             raise NotFoundError("Building", policy.building_id)
 
         calc = self.calc_service.calculate(
-            base_premium=policy.base_premium, building=building, at_date=today
+            base_premium=policy.base_premium,
+            building=building,
+            at_date=today,
+            broker_commission_percentage=broker.commission_percentage,
         )
 
         policy.final_premium = calc.final_premium

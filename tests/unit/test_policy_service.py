@@ -41,10 +41,15 @@ def _mk_building(building_id=1, owner_id=1):
     return b
 
 
-def _mk_broker(broker_id=1, status=BrokerStatus.active):
+def _mk_broker(
+    broker_id=1,
+    status=BrokerStatus.active,
+    commission_percentage=Decimal("0"),
+):
     br = Mock()
     br.id = broker_id
     br.status = status
+    br.commission_percentage = commission_percentage
     return br
 
 
@@ -325,6 +330,7 @@ def test_create_draft_success_adds_policy_and_commits():
     _, kwargs = svc.calc_service.calculate.call_args
     assert kwargs["building"] is building
     assert kwargs["base_premium"] == Decimal("100.00")
+    assert kwargs["broker_commission_percentage"] == Decimal("0")
 
 
 def test_activate_policy_not_found():
@@ -398,9 +404,11 @@ def test_activate_success_sets_status_and_commits():
     calc_res = Mock()
     calc_res.final_premium = Decimal("222.22")
     svc.calc_service.calculate.return_value = calc_res
-
     res = svc.activate(p.id)
 
+    svc.calc_service.calculate.assert_called_once()
+    _, kwargs = svc.calc_service.calculate.call_args
+    assert kwargs["broker_commission_percentage"] == Decimal("0")
     assert res.status == PolicyStatus.active
     assert res.final_premium == Decimal("222.22")
     assert res.activated_at is not None
