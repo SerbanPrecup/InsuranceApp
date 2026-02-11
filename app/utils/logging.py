@@ -37,7 +37,10 @@ def configure_logging(level: str | int = None):
 
     try:
         fh = RotatingFileHandler(
-            LOG_FILE, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
+            LOG_FILE,
+            maxBytes=10 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8",
         )
         fh.setFormatter(formatter)
         fh.setLevel(logging_level)

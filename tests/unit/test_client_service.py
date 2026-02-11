@@ -8,8 +8,12 @@ from app.models.client import ClientModel, ClientType
 from app.repositories.client_repository import ClientRepository
 
 
-def make_client_model(identifier="ID1", client_type=ClientType.individual, name="Name"):
-    return ClientModel(client_type=client_type, name=name, identifier=identifier)
+def make_client_model(
+    identifier="ID1", client_type=ClientType.individual, name="Name"
+):
+    return ClientModel(
+        client_type=client_type, name=name, identifier=identifier
+    )
 
 
 def test_create_client_success_commits_and_returns_model():
@@ -61,7 +65,9 @@ def test_create_client_integrity_error_rollbacks_and_raises_validation():
     repo = Mock(spec=ClientRepository)
     repo.get_by_identifier.return_value = None
     repo.add.side_effect = lambda c: c
-    session.commit.side_effect = IntegrityError("stmt", "params", Exception("db"))
+    session.commit.side_effect = IntegrityError(
+        "stmt", "params", Exception("db")
+    )
 
     svc = ClientService(session, repo=repo)
 
@@ -104,7 +110,11 @@ def test_update_client_strip_string_fields_and_commit():
 
     svc = ClientService(session, repo=repo)
 
-    payload = {"name": "  New Name  ", "email": "  e@x.t  ", "phone": "  +400  "}
+    payload = {
+        "name": "  New Name  ",
+        "email": "  e@x.t  ",
+        "phone": "  +400  ",
+    }
     updated = svc.update_client(existing.id, payload)
 
     assert updated.name == "New Name"
@@ -118,7 +128,9 @@ def test_update_client_integrity_error_rollbacks_and_raises():
     repo = Mock(spec=ClientRepository)
     existing = make_client_model(identifier="ID3", name="Old")
     repo.get_by_id.return_value = existing
-    session.commit.side_effect = IntegrityError("stmt", "params", Exception("db"))
+    session.commit.side_effect = IntegrityError(
+        "stmt", "params", Exception("db")
+    )
 
     svc = ClientService(session, repo=repo)
 
@@ -178,8 +190,12 @@ def test_search_clients_by_name_delegates_to_repo():
 
     svc = ClientService(session, repo=repo)
 
-    items, total = svc.search_clients(name="pop", identifier=None, page=2, page_size=5)
-    repo.search_by_name_paginated.assert_called_once_with(name="pop", limit=5, offset=5)
+    items, total = svc.search_clients(
+        name="pop", identifier=None, page=2, page_size=5
+    )
+    repo.search_by_name_paginated.assert_called_once_with(
+        name="pop", limit=5, offset=5
+    )
     assert items == expected_list
     assert total == 2
 
@@ -191,7 +207,9 @@ def test_search_clients_list_paginated_default():
 
     svc = ClientService(session, repo=repo)
 
-    items, total = svc.search_clients(name=None, identifier=None, page=1, page_size=20)
+    items, total = svc.search_clients(
+        name=None, identifier=None, page=1, page_size=20
+    )
     repo.list_paginated.assert_called_once_with(limit=20, offset=0)
     assert total == 1
     assert items

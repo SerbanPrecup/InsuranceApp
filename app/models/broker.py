@@ -19,13 +19,17 @@ class BrokerModel(db.Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    broker_code: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    broker_code: Mapped[str] = mapped_column(
+        String(50), nullable=False, unique=True
+    )
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     email: Mapped[Optional[str]] = mapped_column(
         String(100), nullable=True, unique=True
     )
-    phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, unique=True)
+    phone: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True, unique=True
+    )
     status: Mapped[BrokerStatus] = mapped_column(
         Enum(BrokerStatus, name="broker_status"),
         nullable=False,

@@ -16,7 +16,9 @@ class FeeConfigurationRepository:
 
     def add(self, cfg: FeeConfigurationModel) -> FeeConfigurationModel:
         logger.debug(
-            "Repo: add fee configuration name=%s type=%s", cfg.name, cfg.fee_type
+            "Repo: add fee configuration name=%s type=%s",
+            cfg.name,
+            cfg.fee_type,
         )
         self.session.add(cfg)
         return cfg

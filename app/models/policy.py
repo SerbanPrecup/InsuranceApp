@@ -24,7 +24,9 @@ class PolicyModel(db.Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    policy_number: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    policy_number: Mapped[str] = mapped_column(
+        String(50), nullable=False, unique=True
+    )
 
     status: Mapped[PolicyStatus] = mapped_column(
         Enum(PolicyStatus, name="policy_status"),
@@ -57,11 +59,19 @@ class PolicyModel(db.Model):
     start_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     end_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
 
-    base_premium: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    final_premium: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    base_premium: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False
+    )
+    final_premium: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False
+    )
 
-    activated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    activated_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime, nullable=True
+    )
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime, nullable=True
+    )
     cancellation_reason: Mapped[Optional[str]] = mapped_column(
         String(500), nullable=True
     )
@@ -70,5 +80,8 @@ class PolicyModel(db.Model):
         DateTime, nullable=False, server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
+        DateTime,
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
     )

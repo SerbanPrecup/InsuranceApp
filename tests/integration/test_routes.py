@@ -27,7 +27,9 @@ def test_geography_routes_list(client, db_session):
     data2 = rv2.get_json()
     assert any(cn["id"] == county.id for cn in data2)
 
-    rv3 = client.get(f"/api/brokers/counties/{county.id}/cities?page=1&page_size=10")
+    rv3 = client.get(
+        f"/api/brokers/counties/{county.id}/cities?page=1&page_size=10"
+    )
     assert rv3.status_code == 200
     data3 = rv3.get_json()
     assert any(ct["id"] == city.id for ct in data3)
@@ -117,7 +119,9 @@ def test_clients_routes_invalid_email_validation(client, db_session):
     assert rv.status_code == 422
 
 
-def test_buildings_routes_negative_insured_value_validation(client, db_session):
+def test_buildings_routes_negative_insured_value_validation(
+    client, db_session
+):
     _, _, city = seed_minimal_geo(db_session)
     db_session.commit()
 
@@ -313,7 +317,9 @@ def test_admin_risk_factors_routes(client, db_session):
     if active_item:
         active_id = active_item["id"]
 
-        rv_deact = client.post(f"/api/admin/risk-factors/{active_id}/deactivate")
+        rv_deact = client.post(
+            f"/api/admin/risk-factors/{active_id}/deactivate"
+        )
         assert rv_deact.status_code == 200, rv_deact.get_json()
         assert rv_deact.get_json()["is_active"] is False
 
@@ -328,7 +334,9 @@ def test_admin_risk_factors_routes(client, db_session):
         if rv_act.status_code == 200:
             assert rv_act.get_json()["is_active"] is True
 
-            rv_deact = client.post(f"/api/admin/risk-factors/{cfg_id}/deactivate")
+            rv_deact = client.post(
+                f"/api/admin/risk-factors/{cfg_id}/deactivate"
+            )
             assert rv_deact.status_code == 200, rv_deact.get_json()
             assert rv_deact.get_json()["is_active"] is False
 

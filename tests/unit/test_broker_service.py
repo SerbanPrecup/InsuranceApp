@@ -70,7 +70,9 @@ def test_create_broker_invalid_status_string():
     svc.broker_repo.get_by_code.return_value = None
 
     with pytest.raises(ValidationError):
-        svc.create_broker({"broker_code": "BRK1", "name": "Broker", "status": "nope"})
+        svc.create_broker(
+            {"broker_code": "BRK1", "name": "Broker", "status": "nope"}
+        )
 
     session.commit.assert_not_called()
 
@@ -139,7 +141,9 @@ def test_update_broker_name_cannot_be_empty():
 
 def test_update_broker_updates_fields_and_commits():
     svc, session = _mk_service_with_mocks()
-    broker = _mk_broker(email="old@x.com", phone="111", commission_percentage=0.01)
+    broker = _mk_broker(
+        email="old@x.com", phone="111", commission_percentage=0.01
+    )
     svc.broker_repo.get_by_id.return_value = broker
 
     res = svc.update_broker(

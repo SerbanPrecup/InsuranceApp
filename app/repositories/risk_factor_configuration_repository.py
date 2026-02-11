@@ -16,9 +16,13 @@ class RiskFactorConfigurationRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def add(self, cfg: RiskFactorConfigurationModel) -> RiskFactorConfigurationModel:
+    def add(
+        self, cfg: RiskFactorConfigurationModel
+    ) -> RiskFactorConfigurationModel:
         logger.debug(
-            "Repo: add risk factor level=%s ref=%s", cfg.level, cfg.reference_id
+            "Repo: add risk factor level=%s ref=%s",
+            cfg.level,
+            cfg.reference_id,
         )
         self.session.add(cfg)
         return cfg

@@ -17,7 +17,9 @@ class ClientService:
     def create_client(self, data: dict) -> ClientModel:
         client_type = data["client_type"].strip().lower()
         if client_type not in {"individual", "company"}:
-            raise ValidationError("client_type must be 'individual' or 'company'.")
+            raise ValidationError(
+                "client_type must be 'individual' or 'company'."
+            )
 
         identifier = data["identifier"].strip()
         if not identifier:
@@ -25,20 +27,27 @@ class ClientService:
 
         if self.repo.get_by_identifier(identifier):
             logger.info(
-                "Create client conflict: identifier already exists identifier=%s",
+                "Create client conflict: identifier already exists "
+                "identifier=%s",
                 identifier,
             )
             raise ConflictError("identifier", "identifier already exists.")
 
         email = data.get("email")
-        email = email.strip() if isinstance(email, str) and email.strip() else None
+        email = (
+            email.strip() if isinstance(email, str) and email.strip() else None
+        )
 
         phone = data.get("phone")
-        phone = phone.strip() if isinstance(phone, str) and phone.strip() else None
+        phone = (
+            phone.strip() if isinstance(phone, str) and phone.strip() else None
+        )
 
         address = data.get("address")
         address = (
-            address.strip() if isinstance(address, str) and address.strip() else None
+            address.strip()
+            if isinstance(address, str) and address.strip()
+            else None
         )
 
         client = ClientModel(

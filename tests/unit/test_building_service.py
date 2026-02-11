@@ -166,7 +166,9 @@ def test_create_building_integrity_error_rollbacks():
     client_repo = Mock(spec=ClientRepository)
     client_repo.get_by_id.return_value = object()
     repo.add.side_effect = lambda b: b
-    session.commit.side_effect = IntegrityError("stmt", "params", Exception("db"))
+    session.commit.side_effect = IntegrityError(
+        "stmt", "params", Exception("db")
+    )
 
     svc = BuildingService(session, repo=repo, client_repo=client_repo)
 
@@ -218,7 +220,11 @@ def test_update_building_strip_fields_and_risk_none():
 
     updated = svc.update_building(
         existing.id,
-        {"street": "  New Street  ", "number": "  99  ", "risk_indicator": None},
+        {
+            "street": "  New Street  ",
+            "number": "  99  ",
+            "risk_indicator": None,
+        },
     )
 
     assert updated.street == "New Street"
@@ -245,7 +251,9 @@ def test_update_building_integrity_error_rollbacks():
     repo = Mock(spec=BuildingRepository)
     existing = make_dummy_building(owner_id=7)
     repo.get_by_id.return_value = existing
-    session.commit.side_effect = IntegrityError("stmt", "params", Exception("db"))
+    session.commit.side_effect = IntegrityError(
+        "stmt", "params", Exception("db")
+    )
 
     svc = BuildingService(session, repo=repo)
 

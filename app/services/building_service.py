@@ -39,7 +39,9 @@ class BuildingService:
             raise NotFoundError("Building", building_id)
         return building
 
-    def create_building_for_client(self, client_id: int, data: dict) -> BuildingModel:
+    def create_building_for_client(
+        self, client_id: int, data: dict
+    ) -> BuildingModel:
         if not self.client_repo.get_by_id(client_id):
             logger.info("Client not found client_id=%s", client_id)
             raise NotFoundError("Client", client_id)
@@ -79,7 +81,10 @@ class BuildingService:
             self.session.commit()
         except IntegrityError as exc:
             logger.exception(
-                "IntegrityError while creating building client_id=%s city_id=%s",
+                (
+                    "IntegrityError while creating building "
+                    "client_id=%s city_id=%s"
+                ),
                 client_id,
                 data.get("city_id"),
             )
@@ -89,7 +94,8 @@ class BuildingService:
             ) from exc
 
         logger.info(
-            "Created building id=%s client_id=%s city_id=%s insured_value=%s building_type=%s",
+            "Created building id=%s client_id=%s "
+            "city_id=%s insured_value=%s building_type=%s",
             building.id,
             building.owner_id,
             building.city_id,
@@ -142,7 +148,9 @@ class BuildingService:
                 building.risk_indicator = None
             else:
                 try:
-                    building.risk_indicator = RiskIndicator(data["risk_indicator"])
+                    building.risk_indicator = RiskIndicator(
+                        data["risk_indicator"]
+                    )
                 except Exception as exc:
                     raise ValidationError("Invalid risk_indicator.") from exc
 

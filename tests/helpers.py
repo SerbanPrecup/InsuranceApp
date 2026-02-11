@@ -16,7 +16,8 @@ def seed_minimal_geo(session):
 
     county = session.execute(
         select(CountyModel).where(
-            (CountyModel.name == "TestCounty") & (CountyModel.country_id == country.id)
+            (CountyModel.name == "TestCounty")
+            & (CountyModel.country_id == country.id)
         )
     ).scalar_one_or_none()
 

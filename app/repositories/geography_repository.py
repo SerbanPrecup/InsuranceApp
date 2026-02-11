@@ -24,7 +24,11 @@ class GeographyRepository:
             select(func.count()).select_from(base.subquery())
         ).scalar_one()
 
-        items = self.session.execute(base.limit(limit).offset(offset)).scalars().all()
+        items = (
+            self.session.execute(base.limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
 
         return list(items), int(total)
 
@@ -40,7 +44,11 @@ class GeographyRepository:
             select(func.count()).select_from(base.subquery())
         ).scalar_one()
 
-        items = self.session.execute(base.limit(limit).offset(offset)).scalars().all()
+        items = (
+            self.session.execute(base.limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
 
         return list(items), int(total)
 
@@ -56,7 +64,11 @@ class GeographyRepository:
             select(func.count()).select_from(base.subquery())
         ).scalar_one()
 
-        items = self.session.execute(base.limit(limit).offset(offset)).scalars().all()
+        items = (
+            self.session.execute(base.limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
 
         return list(items), int(total)
 

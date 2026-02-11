@@ -60,7 +60,9 @@ class CityModel(db.Model):
         nullable=False,
     )
 
-    county: Mapped["CountyModel"] = relationship("CountyModel", back_populates="cities")
+    county: Mapped["CountyModel"] = relationship(
+        "CountyModel", back_populates="cities"
+    )
     buildings: Mapped[List["BuildingModel"]] = relationship(
         "BuildingModel", back_populates="city"
     )

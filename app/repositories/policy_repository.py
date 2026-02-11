@@ -22,7 +22,9 @@ class PolicyRepository:
         return self.session.get(PolicyModel, policy_id)
 
     def get_by_policy_number(self, policy_number: str) -> PolicyModel | None:
-        stmt = select(PolicyModel).where(PolicyModel.policy_number == policy_number)
+        stmt = select(PolicyModel).where(
+            PolicyModel.policy_number == policy_number
+        )
         return self.session.execute(stmt).scalar_one_or_none()
 
     def list_by_filters(
@@ -68,5 +70,9 @@ class PolicyRepository:
             ).scalar_one()
         )
 
-        items = self.session.execute(stmt.limit(limit).offset(offset)).scalars().all()
+        items = (
+            self.session.execute(stmt.limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
         return list(items), total

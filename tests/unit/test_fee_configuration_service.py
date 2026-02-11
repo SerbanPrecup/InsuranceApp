@@ -48,7 +48,9 @@ def test_to_limit_offset_invalid_page_size():
 
 
 def test_to_limit_offset_ok():
-    limit, offset = FeeConfigurationService._to_limit_offset(page=3, page_size=10)
+    limit, offset = FeeConfigurationService._to_limit_offset(
+        page=3, page_size=10
+    )
     assert limit == 10
     assert offset == 20
 
@@ -116,7 +118,9 @@ def test_create_fee_configuration_percentage_required():
     svc, _, _ = _mk_service_with_mocks()
 
     with pytest.raises(ValidationError):
-        svc.create_fee_configuration({"name": "X", "fee_type": "broker_commission"})
+        svc.create_fee_configuration(
+            {"name": "X", "fee_type": "broker_commission"}
+        )
 
 
 def test_create_fee_configuration_effective_dates_order():

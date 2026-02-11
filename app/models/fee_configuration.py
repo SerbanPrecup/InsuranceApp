@@ -34,4 +34,6 @@ class FeeConfigurationModel(db.Model):
         Date, nullable=True, index=True
     )
 
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )

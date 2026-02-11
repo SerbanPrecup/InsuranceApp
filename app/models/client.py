@@ -26,12 +26,16 @@ class ClientModel(db.Model):
     )
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    identifier: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
+    identifier: Mapped[str] = mapped_column(
+        String(30), nullable=False, unique=True
+    )
 
     email: Mapped[Optional[str]] = mapped_column(
         String(100), nullable=True, unique=True
     )
-    phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, unique=True)
+    phone: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True, unique=True
+    )
     address: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
 
     buildings: Mapped[List["BuildingModel"]] = relationship(

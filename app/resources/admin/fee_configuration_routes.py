@@ -27,7 +27,9 @@ class FeesCollection(MethodView):
         page_size = request.args.get("page_size", default=20, type=int)
 
         service = FeeConfigurationService(db.session)
-        items, total = service.list_fee_configurations(page=page, page_size=page_size)
+        items, total = service.list_fee_configurations(
+            page=page, page_size=page_size
+        )
 
         g._pagination_headers = {
             "X-Total-Count": str(total),

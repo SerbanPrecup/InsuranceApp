@@ -5,7 +5,9 @@ from datetime import date
 from decimal import Decimal
 
 from app.models import BuildingModel, RiskFactorLevel
-from app.repositories.fee_configuration_repository import FeeConfigurationRepository
+from app.repositories.fee_configuration_repository import (
+    FeeConfigurationRepository,
+)
 from app.repositories.risk_factor_configuration_repository import (
     RiskFactorConfigurationRepository,
 )
@@ -40,7 +42,9 @@ class PolicyCalculationService:
 
         city_id = str(building.city_id)
         county_id = str(building.city.county_id) if building.city else None
-        country_id = str(building.city.county.country_id) if building.city else None
+        country_id = (
+            str(building.city.county.country_id) if building.city else None
+        )
         btype = building.building_type.value
 
         risk_fraction = Decimal("0")
@@ -49,7 +53,9 @@ class PolicyCalculationService:
         if county_id:
             risk_fraction += self._sum_risks(RiskFactorLevel.county, county_id)
         if country_id:
-            risk_fraction += self._sum_risks(RiskFactorLevel.country, country_id)
+            risk_fraction += self._sum_risks(
+                RiskFactorLevel.country, country_id
+            )
         risk_fraction += self._sum_risks(RiskFactorLevel.building_type, btype)
 
         broker_fraction = broker_commission_percentage or Decimal("0")

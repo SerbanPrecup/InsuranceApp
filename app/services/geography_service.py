@@ -8,7 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 class GeographyService:
-    def __init__(self, session: Session, repo: GeographyRepository | None = None):
+    def __init__(
+        self, session: Session, repo: GeographyRepository | None = None
+    ):
         self.session = session
         self.repo = repo or GeographyRepository(session)
 
@@ -24,7 +26,9 @@ class GeographyService:
         if not self.repo.get_country(country_id):
             raise NotFoundError("Country", country_id)
 
-        return self.repo.list_counties_for_country_paginated(country_id, limit, offset)
+        return self.repo.list_counties_for_country_paginated(
+            country_id, limit, offset
+        )
 
     def list_cities_by_county(
         self, *, county_id: int, page: int = 1, page_size: int = 100
@@ -34,7 +38,9 @@ class GeographyService:
         if not self.repo.get_county(county_id):
             raise NotFoundError("County", county_id)
 
-        return self.repo.list_cities_for_county_paginated(county_id, limit, offset)
+        return self.repo.list_cities_for_county_paginated(
+            county_id, limit, offset
+        )
 
     @staticmethod
     def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:

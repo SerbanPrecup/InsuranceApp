@@ -13,7 +13,9 @@ from app.repositories.client_repository import ClientRepository
 from app.repositories.building_repository import BuildingRepository
 from app.repositories.broker_repository import BrokerRepository
 from app.repositories.currency_repository import CurrencyRepository
-from app.repositories.fee_configuration_repository import FeeConfigurationRepository
+from app.repositories.fee_configuration_repository import (
+    FeeConfigurationRepository,
+)
 from app.repositories.risk_factor_configuration_repository import (
     RiskFactorConfigurationRepository,
 )
@@ -72,14 +74,18 @@ class PolicyService:
         if not building:
             raise NotFoundError("Building", building_id)
         if building.owner_id != client_id:
-            raise ValidationError("Building does not belong to the provided client")
+            raise ValidationError(
+                "Building does not belong to the provided client"
+            )
 
         broker_id = data["broker_id"]
         broker = self.broker_repo.get_by_id(broker_id)
         if not broker:
             raise NotFoundError("Broker", broker_id)
         if broker.status != BrokerStatus.active:
-            raise ValidationError("Broker is inactive and cannot create policies")
+            raise ValidationError(
+                "Broker is inactive and cannot create policies"
+            )
 
         currency_id = data["currency_id"]
         currency = self.currency_repo.get_by_id(currency_id)
@@ -113,7 +119,8 @@ class PolicyService:
             self.session.commit()
         except Exception:
             logger.exception(
-                "Error while creating draft policy policy_number=%s client_id=%s building_id=%s broker_id=%s currency_id=%s",
+                "Error while creating draft policy policy_number=%s "
+                "client_id=%s building_id=%s broker_id=%s currency_id=%s",
                 policy.policy_number,
                 client_id,
                 building_id,
@@ -124,7 +131,8 @@ class PolicyService:
             raise
 
         logger.info(
-            "Created draft policy policy_number=%s client_id=%s building_id=%s broker_id=%s",
+            "Created draft policy policy_number=%s client_id=%s "
+            "building_id=%s broker_id=%s",
             policy.policy_number,
             client_id,
             building_id,
@@ -195,7 +203,9 @@ class PolicyService:
             self.session.rollback()
             raise
         logger.info(
-            "Activated policy id=%s policy_number=%s", policy.id, policy.policy_number
+            "Activated policy id=%s policy_number=%s",
+            policy.id,
+            policy.policy_number,
         )
         return policy
 
@@ -226,7 +236,9 @@ class PolicyService:
             self.session.rollback()
             raise
         logger.info(
-            "Cancelled policy id=%s policy_number=%s", policy.id, policy.policy_number
+            "Cancelled policy id=%s policy_number=%s",
+            policy.id,
+            policy.policy_number,
         )
         return policy
 
@@ -260,7 +272,12 @@ class PolicyService:
                 status_enum = PolicyStatus(status)
             except ValueError:
                 raise ValidationError(
-                    {"status": f"must be one of: {[s.value for s in PolicyStatus]}"}
+                    {
+                        "status": (
+                            f"must be one of: "
+                            f"{[s.value for s in PolicyStatus]}"
+                        )
+                    }
                 )
 
         limit = page_size

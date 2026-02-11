@@ -60,7 +60,9 @@ def test_calculate_no_fees_no_risks_returns_base_premium():
     building = _mk_building_full()
     at = date(2026, 2, 8)
 
-    res = svc.calculate(base_premium=Decimal("100.00"), building=building, at_date=at)
+    res = svc.calculate(
+        base_premium=Decimal("100.00"), building=building, at_date=at
+    )
 
     assert res.base_premium == Decimal("100.00")
     assert res.total_percentage == Decimal("0")
@@ -90,7 +92,9 @@ def test_calculate_applies_fees_and_risks_and_rounds_to_2dp():
     building = _mk_building_full()
     at = date(2026, 2, 8)
 
-    res = svc.calculate(base_premium=Decimal("123.45"), building=building, at_date=at)
+    res = svc.calculate(
+        base_premium=Decimal("123.45"), building=building, at_date=at
+    )
 
     assert res.total_percentage == Decimal("0.1575")
     assert res.final_premium == Decimal("142.89")
@@ -119,7 +123,9 @@ def test_calculate_when_building_city_is_none_skips_county_and_country():
     building = _mk_building_no_city()
     at = date(2026, 2, 8)
 
-    svc.calculate(base_premium=Decimal("100.00"), building=building, at_date=at)
+    svc.calculate(
+        base_premium=Decimal("100.00"), building=building, at_date=at
+    )
 
     risk_repo.find_by_level_and_reference.assert_has_calls(
         [
@@ -130,4 +136,7 @@ def test_calculate_when_building_city_is_none_skips_county_and_country():
     )
 
     for args in risk_repo.find_by_level_and_reference.call_args_list:
-        assert args.args[0] not in (RiskFactorLevel.county, RiskFactorLevel.country)
+        assert args.args[0] not in (
+            RiskFactorLevel.county,
+            RiskFactorLevel.country,
+        )

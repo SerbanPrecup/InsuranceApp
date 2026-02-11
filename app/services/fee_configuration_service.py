@@ -5,12 +5,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import FeeConfigurationModel, FeeType
-from app.repositories.fee_configuration_repository import FeeConfigurationRepository
+from app.repositories.fee_configuration_repository import (
+    FeeConfigurationRepository,
+)
 from app.services.errors import ValidationError, NotFoundError, ConflictError
 
 logger = logging.getLogger(__name__)
 FEE_CFG_NOT_FOUND_LOG = "FeeConfiguration not found cfg_id=%s"
-FEE_CFG_OVERLAP_LOG = "Fee configuration overlap fee_type=%s effective_from=%s effective_to=%s exclude_id=%s"
+FEE_CFG_OVERLAP_LOG = (
+    "Fee configuration overlap fee_type=%s "
+    "effective_from=%s effective_to=%s exclude_id=%s"
+)
 
 
 class FeeConfigurationService:
@@ -59,7 +64,8 @@ class FeeConfigurationService:
             )
             raise ConflictError(
                 "fee_configuration",
-                "overlaps with an existing active fee configuration of the same type.",
+                "overlaps with an existing active fee configuration "
+                "of the same type.",
             )
 
         cfg = FeeConfigurationModel(
@@ -77,7 +83,8 @@ class FeeConfigurationService:
             self.session.commit()
         except IntegrityError as exc:
             logger.exception(
-                "IntegrityError while creating fee configuration type=%s name=%s",
+                "IntegrityError while creating fee configuration "
+                "type=%s name=%s",
                 fee_type,
                 name,
             )
@@ -86,7 +93,9 @@ class FeeConfigurationService:
                 "Integrity error while creating fee configuration."
             ) from exc
 
-        logger.info("Created fee configuration id=%s type=%s", cfg.id, cfg.fee_type)
+        logger.info(
+            "Created fee configuration id=%s type=%s", cfg.id, cfg.fee_type
+        )
         return cfg
 
     def update_fee_configuration(
@@ -134,7 +143,8 @@ class FeeConfigurationService:
             )
             raise ConflictError(
                 "fee_configuration",
-                "overlaps with an existing active fee configuration of the same type.",
+                "overlaps with an existing active fee configuration "
+                "of the same type.",
             )
 
         try:
@@ -152,7 +162,9 @@ class FeeConfigurationService:
 
         return cfg
 
-    def get_fee_configuration_by_id(self, cfg_id: int) -> FeeConfigurationModel:
+    def get_fee_configuration_by_id(
+        self, cfg_id: int
+    ) -> FeeConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
             logger.info(FEE_CFG_NOT_FOUND_LOG, cfg_id)
@@ -194,20 +206,25 @@ class FeeConfigurationService:
             )
             raise ConflictError(
                 "fee_configuration",
-                "activating this configuration would overlap with an existing active fee.",
+                "activating this configuration would overlap with an "
+                "existing active fee.",
             )
 
         cfg.is_active = True
         try:
             self.session.commit()
         except Exception:
-            logger.exception("Error while activating fee configuration id=%s", cfg.id)
+            logger.exception(
+                "Error while activating fee configuration id=%s", cfg.id
+            )
             self.session.rollback()
             raise
         logger.info("Activated fee configuration id=%s", cfg.id)
         return cfg
 
-    def deactivate_fee_configuration(self, cfg_id: int) -> FeeConfigurationModel:
+    def deactivate_fee_configuration(
+        self, cfg_id: int
+    ) -> FeeConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
             logger.info(FEE_CFG_NOT_FOUND_LOG, cfg_id)
@@ -220,7 +237,9 @@ class FeeConfigurationService:
         try:
             self.session.commit()
         except Exception:
-            logger.exception("Error while deactivating fee configuration id=%s", cfg.id)
+            logger.exception(
+                "Error while deactivating fee configuration id=%s", cfg.id
+            )
             self.session.rollback()
             raise
         logger.info("Deactivated fee configuration id=%s", cfg.id)

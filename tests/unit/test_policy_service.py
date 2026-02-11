@@ -195,7 +195,9 @@ def test_create_draft_building_not_found():
 def test_create_draft_building_not_belong_to_client():
     svc, _ = _mk_service_with_mocks()
     svc.client_repo.get_by_id.return_value = _mk_client(1)
-    svc.building_repo.get_by_id.return_value = _mk_building(building_id=1, owner_id=2)
+    svc.building_repo.get_by_id.return_value = _mk_building(
+        building_id=1, owner_id=2
+    )
 
     with pytest.raises(ValidationError):
         svc.create_draft(
@@ -235,7 +237,9 @@ def test_create_draft_broker_inactive_forbidden():
     svc, _ = _mk_service_with_mocks()
     svc.client_repo.get_by_id.return_value = _mk_client(1)
     svc.building_repo.get_by_id.return_value = _mk_building(owner_id=1)
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.inactive)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.inactive
+    )
 
     with pytest.raises(ValidationError):
         svc.create_draft(
@@ -255,7 +259,9 @@ def test_create_draft_currency_not_found():
     svc, _ = _mk_service_with_mocks()
     svc.client_repo.get_by_id.return_value = _mk_client(1)
     svc.building_repo.get_by_id.return_value = _mk_building(owner_id=1)
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
     svc.currency_repo.get_by_id.return_value = None
 
     with pytest.raises(NotFoundError):
@@ -276,7 +282,9 @@ def test_create_draft_currency_inactive_forbidden():
     svc, _ = _mk_service_with_mocks()
     svc.client_repo.get_by_id.return_value = _mk_client(1)
     svc.building_repo.get_by_id.return_value = _mk_building(owner_id=1)
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
     svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=False)
 
     with pytest.raises(ValidationError):
@@ -298,7 +306,9 @@ def test_create_draft_success_adds_policy_and_commits():
     svc.client_repo.get_by_id.return_value = _mk_client(1)
     building = _mk_building(owner_id=1)
     svc.building_repo.get_by_id.return_value = building
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
     svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=True)
 
     calc_res = Mock()
@@ -343,7 +353,9 @@ def test_activate_policy_not_found():
 
 def test_activate_only_draft_allowed():
     svc, _ = _mk_service_with_mocks()
-    svc.policy_repo.get_by_id.return_value = _mk_policy(status=PolicyStatus.active)
+    svc.policy_repo.get_by_id.return_value = _mk_policy(
+        status=PolicyStatus.active
+    )
 
     with pytest.raises(ValidationError):
         svc.activate(1)
@@ -363,7 +375,9 @@ def test_activate_broker_inactive_forbidden():
     svc, _ = _mk_service_with_mocks()
     p = _mk_policy(status=PolicyStatus.draft)
     svc.policy_repo.get_by_id.return_value = p
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.inactive)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.inactive
+    )
 
     with pytest.raises(ValidationError):
         svc.activate(p.id)
@@ -373,7 +387,9 @@ def test_activate_currency_inactive_forbidden():
     svc, _ = _mk_service_with_mocks()
     p = _mk_policy(status=PolicyStatus.draft)
     svc.policy_repo.get_by_id.return_value = p
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
     svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=False)
 
     with pytest.raises(ValidationError):
@@ -384,7 +400,9 @@ def test_activate_building_not_found():
     svc, _ = _mk_service_with_mocks()
     p = _mk_policy(status=PolicyStatus.draft)
     svc.policy_repo.get_by_id.return_value = p
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
     svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=True)
     svc.building_repo.get_by_id.return_value = None
 
@@ -396,7 +414,9 @@ def test_activate_success_sets_status_and_commits():
     svc, session = _mk_service_with_mocks()
     p = _mk_policy(status=PolicyStatus.draft)
     svc.policy_repo.get_by_id.return_value = p
-    svc.broker_repo.get_by_id.return_value = _mk_broker(status=BrokerStatus.active)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
     svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=True)
     building = _mk_building(owner_id=1)
     svc.building_repo.get_by_id.return_value = building
@@ -425,7 +445,9 @@ def test_cancel_policy_not_found():
 
 def test_cancel_only_active_allowed():
     svc, _ = _mk_service_with_mocks()
-    svc.policy_repo.get_by_id.return_value = _mk_policy(status=PolicyStatus.draft)
+    svc.policy_repo.get_by_id.return_value = _mk_policy(
+        status=PolicyStatus.draft
+    )
 
     with pytest.raises(ValidationError):
         svc.cancel(1, reason="x")
@@ -433,7 +455,9 @@ def test_cancel_only_active_allowed():
 
 def test_cancel_reason_required():
     svc, _ = _mk_service_with_mocks()
-    svc.policy_repo.get_by_id.return_value = _mk_policy(status=PolicyStatus.active)
+    svc.policy_repo.get_by_id.return_value = _mk_policy(
+        status=PolicyStatus.active
+    )
 
     with pytest.raises(ValidationError):
         svc.cancel(1, reason="   ")

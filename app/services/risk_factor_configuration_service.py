@@ -44,7 +44,9 @@ class RiskFactorConfigurationService:
 
         return list(items), total
 
-    def get_risk_factor(self, cfg_id: int) -> RiskFactorConfigurationModel | None:
+    def get_risk_factor(
+        self, cfg_id: int
+    ) -> RiskFactorConfigurationModel | None:
         return self.session.get(RiskFactorConfigurationModel, cfg_id)
 
     def create_risk_factor(self, data: dict) -> RiskFactorConfigurationModel:
@@ -77,7 +79,8 @@ class RiskFactorConfigurationService:
             )
             raise ConflictError(
                 "risk_factor_configuration",
-                "an active risk factor already exists for this level and reference_id.",
+                "an active risk factor already exists for this level "
+                "and reference_id.",
             )
 
         cfg = RiskFactorConfigurationModel(
@@ -93,7 +96,7 @@ class RiskFactorConfigurationService:
             self.session.commit()
         except IntegrityError as exc:
             logger.exception(
-                "IntegrityError while creating risk factor level=%s reference_id=%s",
+                "Risk factor creation failed (level=%s, reference_id=%s)",
                 level.value,
                 reference_id,
             )
@@ -113,7 +116,12 @@ class RiskFactorConfigurationService:
             logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
             raise NotFoundError("RiskFactorConfiguration", cfg_id)
 
-        allowed_fields = ("level", "reference_id", "adjustment_percentage", "is_active")
+        allowed_fields = (
+            "level",
+            "reference_id",
+            "adjustment_percentage",
+            "is_active",
+        )
 
         for field in allowed_fields:
             if field in data and data[field] is not None:
@@ -137,7 +145,8 @@ class RiskFactorConfigurationService:
             )
             raise ConflictError(
                 "risk_factor_configuration",
-                "an active risk factor already exists for this level and reference_id.",
+                "an active risk factor already exists for this level "
+                "and reference_id.",
             )
 
         try:
@@ -155,7 +164,9 @@ class RiskFactorConfigurationService:
         logger.info("Updated risk factor configuration id=%s", cfg.id)
         return cfg
 
-    def deactivate_risk_factor(self, cfg_id: int) -> RiskFactorConfigurationModel:
+    def deactivate_risk_factor(
+        self, cfg_id: int
+    ) -> RiskFactorConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
             logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
@@ -181,7 +192,9 @@ class RiskFactorConfigurationService:
         logger.info("Deactivated risk factor configuration id=%s", cfg.id)
         return cfg
 
-    def activate_risk_factor(self, cfg_id: int) -> RiskFactorConfigurationModel:
+    def activate_risk_factor(
+        self, cfg_id: int
+    ) -> RiskFactorConfigurationModel:
         cfg = self.repo.get_by_id(cfg_id)
         if not cfg:
             logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
@@ -203,7 +216,8 @@ class RiskFactorConfigurationService:
             )
             raise ConflictError(
                 "risk_factor_configuration",
-                "another active risk factor exists for the same level and reference_id.",
+                "another active risk factor exists for the same level "
+                "and reference_id.",
             )
 
         cfg.is_active = True

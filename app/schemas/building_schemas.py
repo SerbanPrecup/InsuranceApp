@@ -10,7 +10,9 @@ class PlainBuildingSchema(Schema):
     owner_id = fields.Int(dump_only=True)
     city_id = fields.Int(required=True)
 
-    street = fields.Str(required=True, validate=validate.Length(min=1, max=100))
+    street = fields.Str(
+        required=True, validate=validate.Length(min=1, max=100)
+    )
     number = fields.Str(required=True, validate=validate.Length(min=1, max=10))
 
     construction_year = fields.Int(
@@ -39,12 +41,16 @@ class BuildingSchema(PlainBuildingSchema):
 
 class BuildingCreateSchema(Schema):
     city_id = fields.Int(required=True, validate=validate.Range(min=1))
-    street = fields.Str(required=True, validate=validate.Length(min=1, max=100))
+    street = fields.Str(
+        required=True, validate=validate.Length(min=1, max=100)
+    )
     number = fields.Str(required=True, validate=validate.Length(min=1, max=10))
     construction_year = fields.Int(
         allow_none=True, validate=validate.Range(min=1800, max=2026)
     )
-    building_type = fields.Str(required=True, validate=validate.OneOf(BUILDING_TYPES))
+    building_type = fields.Str(
+        required=True, validate=validate.OneOf(BUILDING_TYPES)
+    )
     floors = fields.Int(allow_none=True, validate=validate.Range(min=0))
     surface_area = fields.Decimal(
         allow_none=True, as_string=True, validate=validate.Range(min=0)
@@ -58,19 +64,37 @@ class BuildingCreateSchema(Schema):
 
 
 class BuildingUpdateSchema(Schema):
-    street = fields.Str(required=False, validate=validate.Length(min=1, max=100))
-    number = fields.Str(required=False, validate=validate.Length(min=1, max=10))
-    construction_year = fields.Int(
-        required=False, allow_none=True, validate=validate.Range(min=1800, max=2026)
+    street = fields.Str(
+        required=False, validate=validate.Length(min=1, max=100)
     )
-    building_type = fields.Str(required=False, validate=validate.OneOf(BUILDING_TYPES))
-    floors = fields.Int(required=False, allow_none=True, validate=validate.Range(min=0))
+    number = fields.Str(
+        required=False, validate=validate.Length(min=1, max=10)
+    )
+    construction_year = fields.Int(
+        required=False,
+        allow_none=True,
+        validate=validate.Range(min=1800, max=2026),
+    )
+    building_type = fields.Str(
+        required=False, validate=validate.OneOf(BUILDING_TYPES)
+    )
+    floors = fields.Int(
+        required=False, allow_none=True, validate=validate.Range(min=0)
+    )
     surface_area = fields.Decimal(
-        required=False, allow_none=True, as_string=True, validate=validate.Range(min=0)
+        required=False,
+        allow_none=True,
+        as_string=True,
+        validate=validate.Range(min=0),
     )
     insured_value = fields.Decimal(
-        required=False, allow_none=True, as_string=True, validate=validate.Range(min=0)
+        required=False,
+        allow_none=True,
+        as_string=True,
+        validate=validate.Range(min=0),
     )
     risk_indicator = fields.Str(
-        required=False, allow_none=True, validate=validate.OneOf(RISK_INDICATORS)
+        required=False,
+        allow_none=True,
+        validate=validate.OneOf(RISK_INDICATORS),
     )

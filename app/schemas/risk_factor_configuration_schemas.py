@@ -19,7 +19,9 @@ class PlainRiskFactorConfigurationSchema(Schema):
 
 
 class RiskFactorConfigurationCreateSchema(Schema):
-    level = fields.Str(required=True, validate=validate.OneOf(RISK_FACTOR_LEVEL))
+    level = fields.Str(
+        required=True, validate=validate.OneOf(RISK_FACTOR_LEVEL)
+    )
 
     reference_id = fields.Str(
         required=True,
@@ -36,7 +38,9 @@ class RiskFactorConfigurationCreateSchema(Schema):
 
 
 class RiskFactorConfigurationUpdateSchema(Schema):
-    level = fields.Str(required=False, validate=validate.OneOf(RISK_FACTOR_LEVEL))
+    level = fields.Str(
+        required=False, validate=validate.OneOf(RISK_FACTOR_LEVEL)
+    )
 
     reference_id = fields.Str(
         required=False,

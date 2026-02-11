@@ -29,4 +29,6 @@ class CountySchema(PlainCountySchema):
 
 class CitySchema(PlainCitySchema):
     county = fields.Nested("PlainCountySchema", dump_only=True)
-    buildings = fields.List(fields.Nested("PlainBuildingSchema"), dump_only=True)
+    buildings = fields.List(
+        fields.Nested("PlainBuildingSchema"), dump_only=True
+    )

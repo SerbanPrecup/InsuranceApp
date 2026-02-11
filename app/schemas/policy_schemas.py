@@ -1,4 +1,10 @@
-from marshmallow import Schema, fields, validate, validates_schema, ValidationError
+from marshmallow import (
+    Schema,
+    fields,
+    validate,
+    validates_schema,
+    ValidationError,
+)
 
 STATUS = ["draft", "active", "expired", "cancelled"]
 
@@ -49,4 +55,6 @@ class PolicyCreateSchema(Schema):
 
 
 class PolicyCancelSchema(Schema):
-    reason = fields.Str(required=True, validate=validate.Length(min=1, max=500))
+    reason = fields.Str(
+        required=True, validate=validate.Length(min=1, max=500)
+    )

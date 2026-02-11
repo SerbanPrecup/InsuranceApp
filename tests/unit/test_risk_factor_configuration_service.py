@@ -19,7 +19,11 @@ def _mk_service_with_mocks():
 
 
 def _mk_cfg(
-    cfg_id=1, level=RiskFactorLevel.city, reference_id="10", adj="0.10", is_active=True
+    cfg_id=1,
+    level=RiskFactorLevel.city,
+    reference_id="10",
+    adj="0.10",
+    is_active=True,
 ):
     cfg = Mock()
     cfg.id = cfg_id
@@ -44,7 +48,11 @@ def test_create_risk_factor_invalid_level_raises():
 
     with pytest.raises(ValidationError):
         svc.create_risk_factor(
-            {"level": "nope", "reference_id": "10", "adjustment_percentage": "0.1"}
+            {
+                "level": "nope",
+                "reference_id": "10",
+                "adjustment_percentage": "0.1",
+            }
         )
 
 
@@ -53,7 +61,11 @@ def test_create_risk_factor_reference_id_required():
 
     with pytest.raises(ValidationError):
         svc.create_risk_factor(
-            {"level": "city", "reference_id": "   ", "adjustment_percentage": "0.1"}
+            {
+                "level": "city",
+                "reference_id": "   ",
+                "adjustment_percentage": "0.1",
+            }
         )
 
 
@@ -244,12 +256,20 @@ def test_activate_risk_factor_idempotent_no_commit_if_already_active():
 def test_activate_risk_factor_conflict_if_duplicate_exists():
     svc, _ = _mk_service_with_mocks()
     cfg = _mk_cfg(
-        cfg_id=1, is_active=False, level=RiskFactorLevel.city, reference_id="10"
+        cfg_id=1,
+        is_active=False,
+        level=RiskFactorLevel.city,
+        reference_id="10",
     )
     svc.repo.get_by_id.return_value = cfg
 
     svc.repo.find_by_level_and_reference.return_value = [
-        _mk_cfg(cfg_id=2, level=RiskFactorLevel.city, reference_id="10", is_active=True)
+        _mk_cfg(
+            cfg_id=2,
+            level=RiskFactorLevel.city,
+            reference_id="10",
+            is_active=True,
+        )
     ]
 
     with pytest.raises(ConflictError):
@@ -259,7 +279,10 @@ def test_activate_risk_factor_conflict_if_duplicate_exists():
 def test_activate_risk_factor_success_commits():
     svc, session = _mk_service_with_mocks()
     cfg = _mk_cfg(
-        cfg_id=1, is_active=False, level=RiskFactorLevel.city, reference_id="10"
+        cfg_id=1,
+        is_active=False,
+        level=RiskFactorLevel.city,
+        reference_id="10",
     )
     svc.repo.get_by_id.return_value = cfg
 

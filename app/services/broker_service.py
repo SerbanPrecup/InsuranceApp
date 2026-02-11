@@ -27,7 +27,8 @@ class BrokerService:
 
         if self.broker_repo.get_by_code(broker_code):
             logger.info(
-                "Create broker conflict: broker_code already exists broker_code=%s",
+                "Create broker conflict: broker_code already exists "
+                "broker_code=%s",
                 broker_code,
             )
             raise ConflictError("broker_code", "broker_code already exists.")
@@ -37,10 +38,14 @@ class BrokerService:
             raise ValidationError("name is required.")
 
         email = data.get("email")
-        email = email.strip() if isinstance(email, str) and email.strip() else None
+        email = (
+            email.strip() if isinstance(email, str) and email.strip() else None
+        )
 
         phone = data.get("phone")
-        phone = phone.strip() if isinstance(phone, str) and phone.strip() else None
+        phone = (
+            phone.strip() if isinstance(phone, str) and phone.strip() else None
+        )
 
         status = data.get("status", BrokerStatus.active)
         if isinstance(status, str):
@@ -106,7 +111,11 @@ class BrokerService:
                 setattr(
                     broker,
                     field,
-                    value.strip() if isinstance(value, str) and value.strip() else None,
+                    (
+                        value.strip()
+                        if isinstance(value, str) and value.strip()
+                        else None
+                    ),
                 )
 
         if (
@@ -153,7 +162,9 @@ class BrokerService:
             raise
 
         logger.info(
-            "Activated broker id=%s broker_code=%s", broker.id, broker.broker_code
+            "Activated broker id=%s broker_code=%s",
+            broker.id,
+            broker.broker_code,
         )
         return broker
 
@@ -170,12 +181,16 @@ class BrokerService:
         try:
             self.session.commit()
         except Exception:
-            logger.exception("Error while deactivating broker id=%s", broker.id)
+            logger.exception(
+                "Error while deactivating broker id=%s", broker.id
+            )
             self.session.rollback()
             raise
 
         logger.info(
-            "Deactivated broker id=%s broker_code=%s", broker.id, broker.broker_code
+            "Deactivated broker id=%s broker_code=%s",
+            broker.id,
+            broker.broker_code,
         )
         return broker
 

@@ -11,7 +11,9 @@ class PlainBrokerSchema(Schema):
         required=False, allow_none=True, validate=validate.Length(max=100)
     )
     phone = fields.Str(
-        required=False, allow_none=True, validate=validate.Length(min=3, max=50)
+        required=False,
+        allow_none=True,
+        validate=validate.Length(min=3, max=50),
     )
     status = fields.Function(lambda obj: obj.status.value)
     commission_percentage = fields.Decimal(

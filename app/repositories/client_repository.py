@@ -27,12 +27,16 @@ class ClientRepository:
         stmt = select(ClientModel).where(ClientModel.identifier == identifier)
         return self.session.execute(stmt).scalar_one_or_none()
 
-    def list_paginated(self, limit: int, offset: int) -> tuple[list[ClientModel], int]:
+    def list_paginated(
+        self, limit: int, offset: int
+    ) -> tuple[list[ClientModel], int]:
         total = self.session.execute(
             select(func.count()).select_from(ClientModel)
         ).scalar_one()
         items = (
-            self.session.execute(select(ClientModel).limit(limit).offset(offset))
+            self.session.execute(
+                select(ClientModel).limit(limit).offset(offset)
+            )
             .scalars()
             .all()
         )
@@ -45,5 +49,9 @@ class ClientRepository:
         total = self.session.execute(
             select(func.count()).select_from(stmt.subquery())
         ).scalar_one()
-        items = self.session.execute(stmt.limit(limit).offset(offset)).scalars().all()
+        items = (
+            self.session.execute(stmt.limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
         return list(items), int(total)

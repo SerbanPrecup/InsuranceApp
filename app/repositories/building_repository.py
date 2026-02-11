@@ -34,5 +34,9 @@ class BuildingRepository:
             .where(BuildingModel.owner_id == client_id)
         ).scalar_one()
 
-        items = self.session.execute(base.limit(limit).offset(offset)).scalars().all()
+        items = (
+            self.session.execute(base.limit(limit).offset(offset))
+            .scalars()
+            .all()
+        )
         return list(items), int(total)

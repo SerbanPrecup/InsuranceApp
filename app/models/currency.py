@@ -20,7 +20,9 @@ class CurrencyModel(db.Model):
     exchange_rate_to_base: Mapped[Decimal] = mapped_column(
         Numeric(18, 6), nullable=False
     )
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
 
     policies: Mapped[List["PolicyModel"]] = relationship(
         "PolicyModel", back_populates="currency"

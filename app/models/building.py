@@ -51,13 +51,17 @@ class BuildingModel(db.Model):
     street: Mapped[str] = mapped_column(String(100), nullable=False)
     number: Mapped[str] = mapped_column(String(10), nullable=False)
 
-    construction_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    construction_year: Mapped[Optional[int]] = mapped_column(
+        Integer, nullable=True
+    )
     floors: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     surface_area: Mapped[Optional[Decimal]] = mapped_column(
         Numeric(12, 2), nullable=True
     )
-    insured_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    insured_value: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2), nullable=False
+    )
 
     risk_indicator: Mapped[Optional[RiskIndicator]] = mapped_column(
         Enum(RiskIndicator, name="risk_indicator"), nullable=True
@@ -67,7 +71,9 @@ class BuildingModel(db.Model):
         "ClientModel", back_populates="buildings"
     )
 
-    city: Mapped["CityModel"] = relationship("CityModel", back_populates="buildings")
+    city: Mapped["CityModel"] = relationship(
+        "CityModel", back_populates="buildings"
+    )
 
     policies: Mapped[List["PolicyModel"]] = relationship(
         "PolicyModel", back_populates="building"

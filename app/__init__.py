@@ -33,11 +33,15 @@ def create_app(test_config: dict | None = None):
 
     from app.resources.broker.building_routes import blp as broker_building_blp
     from app.resources.broker.client_routes import blp as broker_clients_blp
-    from app.resources.broker.geography_routes import blp as broker_geography_blp
+    from app.resources.broker.geography_routes import (
+        blp as broker_geography_blp,
+    )
     from app.resources.broker.policy_routes import blp as broker_policy_blp
     from app.resources.admin.broker_routes import blp as admin_broker_blp
     from app.resources.admin.currency_routes import blp as admin_currency_blp
-    from app.resources.admin.fee_configuration_routes import blp as admin_fee_cfg_blp
+    from app.resources.admin.fee_configuration_routes import (
+        blp as admin_fee_cfg_blp,
+    )
     from app.resources.admin.risk_factor_configuration_routes import (
         blp as admin_risk_factor_cfg,
     )

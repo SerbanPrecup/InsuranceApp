@@ -18,7 +18,9 @@ class AdministratorModel(db.Model):
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
 
-    email: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    email: Mapped[str] = mapped_column(
+        String(100), nullable=False, unique=True
+    )
 
     role: Mapped[AdministratorRole] = mapped_column(
         Enum(AdministratorRole, name="administrator_role"),

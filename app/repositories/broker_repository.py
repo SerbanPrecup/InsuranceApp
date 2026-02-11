@@ -24,10 +24,14 @@ class BrokerRepository:
         return self.session.get(BrokerModel, broker_id)
 
     def get_by_code(self, broker_code: str) -> BrokerModel | None:
-        stmt = select(BrokerModel).where(BrokerModel.broker_code == broker_code)
+        stmt = select(BrokerModel).where(
+            BrokerModel.broker_code == broker_code
+        )
         return self.session.execute(stmt).scalar_one_or_none()
 
-    def list_paginated(self, limit: int, offset: int) -> Tuple[List[BrokerModel], int]:
+    def list_paginated(
+        self, limit: int, offset: int
+    ) -> Tuple[List[BrokerModel], int]:
         total = int(
             self.session.execute(
                 select(func.count()).select_from(BrokerModel)

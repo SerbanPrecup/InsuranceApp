@@ -56,7 +56,9 @@ def test_full_flow_client_building_policy(client, db_session):
     )
     assert rv.status_code == 201, rv.get_json()
 
-    rv = client.post("/api/brokers/clients", json=client_payload(identifier="INT-42"))
+    rv = client.post(
+        "/api/brokers/clients", json=client_payload(identifier="INT-42")
+    )
     assert rv.status_code == 201, rv.get_json()
     created_client = rv.get_json()
     client_id = created_client["id"]
