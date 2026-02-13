@@ -94,42 +94,38 @@ class BrokerService:
 
         if "broker_code" in data:
             logger.info(
-                "Attempt to change broker_code broker_id=%s",
-                broker_id,
+                "Attempt to change broker_code broker_id=%s", broker_id
             )
             raise ValidationError("Broker code cannot be changed.")
 
-        if "name" in data and data["name"] is not None:
-            name = data["name"]
-            if not isinstance(name, str) or not name.strip():
-                raise ValidationError("name cannot be empty.")
-            broker.name = name.strip()
+        allowed_fields = ("name", "email", "phone", "commission_percentage")
 
-        for field in ("email", "phone"):
-            if field in data and data[field] is not None:
-                value = data[field]
-                setattr(
-                    broker,
-                    field,
-                    (
-                        value.strip()
-                        if isinstance(value, str) and value.strip()
-                        else None
-                    ),
+        patches = [
+            (field, data[field])
+            for field in allowed_fields
+            if field in data and data[field] is not None
+        ]
+
+        for field, value in patches:
+            if field == "name":
+                value = str(value).strip()
+                if not value:
+                    raise ValidationError("name cannot be empty.")
+
+            elif field in ("email", "phone"):
+                value = (
+                    value.strip()
+                    if isinstance(value, str) and value.strip()
+                    else None
                 )
 
-        if (
-            "commission_percentage" in data
-            and data["commission_percentage"] is not None
-        ):
-            broker.commission_percentage = data["commission_percentage"]
+            setattr(broker, field, value)
 
         try:
             self.session.commit()
         except IntegrityError as exc:
             logger.exception(
-                "IntegrityError while updating broker id=%s",
-                broker_id,
+                "IntegrityError while updating broker id=%s", broker_id
             )
             self.session.rollback()
             raise ValidationError("Integrity error.") from exc

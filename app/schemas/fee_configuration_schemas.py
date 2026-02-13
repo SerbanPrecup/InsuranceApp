@@ -1,4 +1,10 @@
-from marshmallow import Schema, fields, validate, validates_schema, ValidationError
+from marshmallow import (
+    Schema,
+    fields,
+    validate,
+    validates_schema,
+    ValidationError,
+)
 
 FEE_TYPES = ["broker_commission", "risk_adjustment", "admin_fee"]
 

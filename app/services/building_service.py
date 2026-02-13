@@ -109,6 +109,7 @@ class BuildingService:
         if not building:
             logger.info("Building not found building_id=%s", building_id)
             raise NotFoundError("Building", building_id)
+
         if "owner_id" in data:
             logger.info(
                 "Attempt to change building owner building_id=%s",
@@ -116,50 +117,19 @@ class BuildingService:
             )
             raise ValidationError("Building owner cannot be changed.")
 
-        for field in ("street", "number"):
-            if field in data and data[field] is not None:
-                setattr(building, field, data[field].strip())
+        self._update_address_fields(building, data)
+        self._update_basic_fields(building, data)
+        self._update_building_type(building, data)
+        self._update_risk_indicator(building, data)
 
-        for field in (
-            "construction_year",
-            "floors",
-            "surface_area",
-            "insured_value",
-            "city_id",
-        ):
-            if field in data:
-                setattr(building, field, data[field])
-
-        if (
-            "insured_value" in data
-            and data["insured_value"] is not None
-            and data["insured_value"] <= 0
-        ):
-            raise ValidationError("insured_value must be > 0.")
-
-        if "building_type" in data and data["building_type"] is not None:
-            try:
-                building.building_type = BuildingType(data["building_type"])
-            except Exception as exc:
-                raise ValidationError("Invalid building_type.") from exc
-
-        if "risk_indicator" in data:
-            if data["risk_indicator"] is None:
-                building.risk_indicator = None
-            else:
-                try:
-                    building.risk_indicator = RiskIndicator(
-                        data["risk_indicator"]
-                    )
-                except Exception as exc:
-                    raise ValidationError("Invalid risk_indicator.") from exc
+        self._validate_insured_value(data)
 
         try:
             self.session.commit()
         except IntegrityError as exc:
             logger.exception(
                 "IntegrityError while updating building id=%s",
-                building_id,
+                building.id,
             )
             self.session.rollback()
             raise ValidationError("Integrity error.") from exc
@@ -170,6 +140,59 @@ class BuildingService:
             list(data.keys()),
         )
         return building
+
+    def _update_address_fields(
+        self, building: BuildingModel, data: dict
+    ) -> None:
+        for field in ("street", "number"):
+            if field in data and data[field] is not None:
+                setattr(building, field, data[field].strip())
+
+    def _update_basic_fields(
+        self, building: BuildingModel, data: dict
+    ) -> None:
+        for field in (
+            "construction_year",
+            "floors",
+            "surface_area",
+            "insured_value",
+            "city_id",
+        ):
+            if field in data:
+                setattr(building, field, data[field])
+
+    def _update_building_type(
+        self, building: BuildingModel, data: dict
+    ) -> None:
+        if "building_type" in data and data["building_type"] is not None:
+            try:
+                building.building_type = BuildingType(data["building_type"])
+            except Exception as exc:
+                raise ValidationError("Invalid building_type.") from exc
+
+    def _update_risk_indicator(
+        self, building: BuildingModel, data: dict
+    ) -> None:
+        if "risk_indicator" not in data:
+            return
+
+        value = data["risk_indicator"]
+        if value is None:
+            building.risk_indicator = None
+            return
+
+        try:
+            building.risk_indicator = RiskIndicator(value)
+        except Exception as exc:
+            raise ValidationError("Invalid risk_indicator.") from exc
+
+    def _validate_insured_value(self, data: dict) -> None:
+        if (
+            "insured_value" in data
+            and data["insured_value"] is not None
+            and data["insured_value"] <= 0
+        ):
+            raise ValidationError("insured_value must be > 0.")
 
     @staticmethod
     def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:

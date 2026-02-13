@@ -123,19 +123,26 @@ class RiskFactorConfigurationService:
             "is_active",
         )
 
-        for field in allowed_fields:
-            if field in data and data[field] is not None:
-                value = data[field]
-                if field == "reference_id":
-                    value = str(value).strip()
-                    if not value:
-                        raise ValidationError("reference_id cannot be empty.")
-                if field == "is_active":
-                    value = bool(value)
-                setattr(cfg, field, value)
+        patches = [
+            (field, data[field])
+            for field in allowed_fields
+            if field in data and data[field] is not None
+        ]
+
+        for field, value in patches:
+            if field == "reference_id":
+                value = str(value).strip()
+                if not value:
+                    raise ValidationError("reference_id cannot be empty.")
+            elif field == "is_active":
+                value = bool(value)
+
+            setattr(cfg, field, value)
 
         if cfg.is_active and self._has_active_duplicate(
-            level=cfg.level, reference_id=cfg.reference_id, exclude_id=cfg.id
+            level=cfg.level,
+            reference_id=cfg.reference_id,
+            exclude_id=cfg.id,
         ):
             logger.info(
                 RISK_FACTOR_DUPLICATE_ACTIVE_LOG,
@@ -153,8 +160,7 @@ class RiskFactorConfigurationService:
             self.session.commit()
         except IntegrityError as exc:
             logger.exception(
-                "IntegrityError while updating risk factor id=%s",
-                cfg_id,
+                "IntegrityError while updating risk factor id=%s", cfg_id
             )
             self.session.rollback()
             raise ValidationError(
