@@ -45,6 +45,7 @@ def create_app(test_config: dict | None = None):
     from app.resources.admin.risk_factor_configuration_routes import (
         blp as admin_risk_factor_cfg,
     )
+    from app.resources.admin.report_routes import blp as admin_report_blp
 
     api.register_blueprint(broker_geography_blp)
     api.register_blueprint(broker_clients_blp)
@@ -54,6 +55,7 @@ def create_app(test_config: dict | None = None):
     api.register_blueprint(admin_currency_blp)
     api.register_blueprint(admin_fee_cfg_blp)
     api.register_blueprint(admin_risk_factor_cfg)
+    api.register_blueprint(admin_report_blp)
 
     register_error_handlers(app)
     return app
