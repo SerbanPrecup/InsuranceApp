@@ -585,7 +585,8 @@ def test_admin_reports_by_city_and_by_broker_counts_totals_and_filters(
         return len(ps), total_final, total_base
 
     rv_city = client.get(
-        f"/api/admin/reports/policies/by-city?from={start_date}&to={end_date}&status=active"
+        "/api/admin/reports/policies/by-city?"
+        f"from={start_date}&to={end_date}&status=active"
     )
     assert rv_city.status_code == 200, rv_city.get_json()
     rows_city = rv_city.get_json()
