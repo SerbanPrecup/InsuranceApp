@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-
+from uuid import uuid4
 from tests.helpers import seed_minimal_geo, client_payload, building_payload
 
 
@@ -23,7 +23,7 @@ def test_full_flow_client_building_policy(client, db_session):
     rv = client.post(
         "/api/admin/currencies",
         json={
-            "code": "EUR",
+            "code": "EUX",
             "name": "Euro",
             "exchange_rate_to_base": "4.95",
             "is_active": True,
@@ -57,7 +57,11 @@ def test_full_flow_client_building_policy(client, db_session):
     assert rv.status_code == 201, rv.get_json()
 
     rv = client.post(
-        "/api/brokers/clients", json=client_payload(identifier="INT-42")
+        "/api/brokers/clients",
+        json=client_payload(
+            identifier="INT-43",
+            email=f"int-{uuid4().hex[:8]}@example.test",
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     created_client = rv.get_json()

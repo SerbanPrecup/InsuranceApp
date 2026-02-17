@@ -11,7 +11,7 @@ from app.repositories.report_repository import ReportGroupBy
 blp = Blueprint(
     "admin_reports",
     __name__,
-    url_prefix="/admin/reports",
+    url_prefix="/api/admin/reports",
     description="Admin reports",
 )
 
