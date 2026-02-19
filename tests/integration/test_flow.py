@@ -1,6 +1,14 @@
 from datetime import date, timedelta
 from uuid import uuid4
-from tests.helpers import seed_minimal_geo, client_payload, building_payload
+from tests.helpers import (
+    broker_payload,
+    building_payload,
+    client_payload,
+    currency_payload,
+    fee_payload,
+    risk_factor_payload,
+    seed_minimal_geo,
+)
 
 
 def test_full_flow_client_building_policy(client, db_session):
@@ -9,50 +17,50 @@ def test_full_flow_client_building_policy(client, db_session):
 
     rv = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": "BRK-INT-01",
-            "name": "Integration Broker",
-            "email": "broker@test.com",
-            "phone": "+40700000003",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code="BRK-INT-01",
+            name="Integration Broker",
+            email="broker@test.com",
+            phone="+40700000003",
+            commission_percentage=0.01,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     broker_id = rv.get_json()["id"]
 
     rv = client.post(
         "/api/admin/currencies",
-        json={
-            "code": "EUX",
-            "name": "Euro",
-            "exchange_rate_to_base": "4.95",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code="EUX",
+            name="Euro",
+            exchange_rate_to_base="4.95",
+            is_active=True,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     currency_id = rv.get_json()["id"]
 
     rv = client.post(
         "/api/admin/fees",
-        json={
-            "name": "Admin Fee INT",
-            "fee_type": "admin_fee",
-            "percentage": "0.10",
-            "effective_from": str(date.today() - timedelta(days=1)),
-            "effective_to": str(date.today() + timedelta(days=365)),
-            "is_active": True,
-        },
+        json=fee_payload(
+            name="Admin Fee INT",
+            fee_type="broker_commission",
+            percentage="0.10",
+            effective_from=date.today() - timedelta(days=1),
+            effective_to=date.today() + timedelta(days=365),
+            is_active=True,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
 
     rv = client.post(
         "/api/admin/risk-factors",
-        json={
-            "level": "building_type",
-            "reference_id": "residential",
-            "adjustment_percentage": "0.10",
-            "is_active": True,
-        },
+        json=risk_factor_payload(
+            level="building_type",
+            reference_id="residential",
+            adjustment_percentage="0.10",
+            is_active=True,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
 

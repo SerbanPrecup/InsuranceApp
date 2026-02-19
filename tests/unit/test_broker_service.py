@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from app.services.broker_service import BrokerService
 from app.services.errors import ValidationError, NotFoundError, ConflictError
 from app.models import BrokerStatus
+from tests.helpers import broker_payload
 
 
 def _mk_service_with_mocks():
@@ -41,7 +42,7 @@ def test_create_broker_conflict_uses_raw_broker_code_value():
     svc.broker_repo.get_by_code.return_value = _mk_broker()
 
     with pytest.raises(ConflictError):
-        svc.create_broker({"broker_code": "   ", "name": "X"})
+        svc.create_broker(broker_payload(broker_code="   ", name="X"))
 
     session.commit.assert_not_called()
 
@@ -61,7 +62,7 @@ def test_create_broker_conflict_when_code_exists():
     svc.broker_repo.get_by_code.return_value = _mk_broker()
 
     with pytest.raises(ConflictError):
-        svc.create_broker({"broker_code": "BRK1", "name": "Broker"})
+        svc.create_broker(broker_payload(broker_code="BRK1", name="Broker"))
 
     session.commit.assert_not_called()
 
@@ -88,11 +89,13 @@ def test_create_broker_uses_payload_as_is_and_commits():
 
     broker = svc.create_broker(
         {
-            "broker_code": "  BRK1  ",
-            "name": "  Broker Name  ",
-            "email": "  test@example.com  ",
-            "phone": "   ",
-            "commission_percentage": 0.035,
+            **broker_payload(
+                broker_code="  BRK1  ",
+                name="  Broker Name  ",
+                email="  test@example.com  ",
+                phone="   ",
+                commission_percentage=0.035,
+            ),
             "status": "active",
         }
     )

@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from app.services.fee_configuration_service import FeeConfigurationService
 from app.services.errors import ValidationError, NotFoundError, ConflictError
 from app.models import FeeType
+from tests.helpers import fee_payload
 
 
 def _mk_service_with_mocks():
@@ -111,7 +112,7 @@ def test_create_fee_configuration_fee_type_invalid():
 
     with pytest.raises(ValueError):
         svc.create_fee_configuration(
-            {"name": "X", "fee_type": "nope", "percentage": "0.1"}
+            fee_payload(name="X", fee_type="nope", percentage="0.1")
         )
 
 
@@ -155,12 +156,12 @@ def test_create_fee_configuration_overlap_conflict_when_active(monkeypatch):
 
     with pytest.raises(ConflictError):
         svc.create_fee_configuration(
-            {
-                "name": "X",
-                "fee_type": "broker_commission",
-                "percentage": "0.1",
-                "is_active": True,
-            }
+            fee_payload(
+                name="X",
+                fee_type="broker_commission",
+                percentage="0.1",
+                is_active=True,
+            )
         )
 
 
@@ -173,12 +174,12 @@ def test_create_fee_configuration_no_overlap_if_inactive(monkeypatch):
     repo.add.side_effect = lambda cfg: cfg
 
     cfg = svc.create_fee_configuration(
-        {
-            "name": "X",
-            "fee_type": "broker_commission",
-            "percentage": "0.1",
-            "is_active": False,
-        }
+        fee_payload(
+            name="X",
+            fee_type="broker_commission",
+            percentage="0.1",
+            is_active=False,
+        )
     )
 
     overlap_spy.assert_not_called()
@@ -218,7 +219,11 @@ def test_create_fee_configuration_integrity_error_rollbacks(monkeypatch):
 
     with pytest.raises(ValidationError):
         svc.create_fee_configuration(
-            {"name": "X", "fee_type": "broker_commission", "percentage": "0.1"}
+            fee_payload(
+                name="X",
+                fee_type="broker_commission",
+                percentage="0.1",
+            )
         )
 
     session.rollback.assert_called_once()

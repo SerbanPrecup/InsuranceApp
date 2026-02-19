@@ -7,6 +7,7 @@ from app.services.risk_factor_configuration_service import (
 )
 from app.services.errors import NotFoundError, ValidationError, ConflictError
 from app.models import RiskFactorLevel
+from tests.helpers import risk_factor_payload
 
 
 def _mk_service_with_mocks():
@@ -49,11 +50,11 @@ def test_create_risk_factor_invalid_level_raises_value_error():
 
     with pytest.raises(ValueError):
         svc.create_risk_factor(
-            {
-                "level": "nope",
-                "reference_id": "10",
-                "adjustment_percentage": "0.1",
-            }
+            risk_factor_payload(
+                level="nope",
+                reference_id="10",
+                adjustment_percentage="0.1",
+            )
         )
 
 
@@ -63,11 +64,11 @@ def test_create_risk_factor_reference_must_exist_in_service():
 
     with pytest.raises(NotFoundError):
         svc.create_risk_factor(
-            {
-                "level": "city",
-                "reference_id": "10",
-                "adjustment_percentage": "0.1",
-            }
+            risk_factor_payload(
+                level="city",
+                reference_id="10",
+                adjustment_percentage="0.1",
+            )
         )
 
 
@@ -76,7 +77,13 @@ def test_create_risk_factor_adjustment_not_validated_in_service():
     svc.repo.find_by_level_and_reference.return_value = []
     svc.repo.add.side_effect = lambda cfg: cfg
 
-    created = svc.create_risk_factor({"level": "city", "reference_id": "10"})
+    created = svc.create_risk_factor(
+        risk_factor_payload(
+            level="city",
+            reference_id="10",
+            adjustment_percentage=None,
+        )
+    )
 
     assert created.adjustment_percentage is None
     assert created.is_active is False
@@ -89,12 +96,12 @@ def test_create_risk_factor_active_duplicate_conflict():
 
     with pytest.raises(ConflictError):
         svc.create_risk_factor(
-            {
-                "level": "city",
-                "reference_id": "10",
-                "adjustment_percentage": "0.10",
-                "is_active": True,
-            }
+            risk_factor_payload(
+                level="city",
+                reference_id="10",
+                adjustment_percentage="0.10",
+                is_active=True,
+            )
         )
 
 
@@ -104,11 +111,11 @@ def test_create_risk_factor_success_adds_and_commits():
     svc.repo.add.side_effect = lambda cfg: cfg
 
     created = svc.create_risk_factor(
-        {
-            "level": "city",
-            "reference_id": " 10 ",
-            "adjustment_percentage": "0.10",
-        }
+        risk_factor_payload(
+            level="city",
+            reference_id=" 10 ",
+            adjustment_percentage="0.10",
+        )
     )
 
     svc.repo.add.assert_called_once()
@@ -124,11 +131,11 @@ def test_create_risk_factor_integrity_error_rollbacks():
 
     with pytest.raises(ValidationError):
         svc.create_risk_factor(
-            {
-                "level": "city",
-                "reference_id": "10",
-                "adjustment_percentage": "0.10",
-            }
+            risk_factor_payload(
+                level="city",
+                reference_id="10",
+                adjustment_percentage="0.10",
+            )
         )
 
     session.rollback.assert_called_once()
@@ -149,7 +156,12 @@ def test_update_risk_factor_converts_is_active_to_bool():
     svc.repo.find_by_level_and_reference.return_value = []
 
     res = svc.update_risk_factor(
-        cfg.id, {"level": "city", "reference_id": "10", "is_active": 1}
+        cfg.id,
+        risk_factor_payload(
+            level="city",
+            reference_id="10",
+            is_active=1,
+        ),
     )
 
     assert res is cfg
@@ -171,11 +183,12 @@ def test_update_risk_factor_active_duplicate_conflict():
     with pytest.raises(ConflictError):
         svc.update_risk_factor(
             cfg.id,
-            {
-                "level": "city",
-                "reference_id": "10",
-                "adjustment_percentage": "0.2",
-            },
+            risk_factor_payload(
+                level="city",
+                reference_id="10",
+                adjustment_percentage="0.2",
+                is_active=True,
+            ),
         )
 
 
@@ -187,11 +200,12 @@ def test_update_risk_factor_success_commits():
 
     res = svc.update_risk_factor(
         cfg.id,
-        {
-            "level": "city",
-            "reference_id": " 11 ",
-            "adjustment_percentage": "0.20",
-        },
+        risk_factor_payload(
+            level="city",
+            reference_id=" 11 ",
+            adjustment_percentage="0.20",
+            is_active=True,
+        ),
     )
 
     assert res is cfg
@@ -200,9 +214,11 @@ def test_update_risk_factor_success_commits():
     session.commit.assert_called_once()
 
 
-def test_update_risk_factor_partial_payload_without_level_uses_existing_level():
+def test_update_risk_factor_partial_payload_without_level_uses_existing_lvl():
     svc, session = _mk_service_with_mocks()
-    cfg = _mk_cfg(is_active=False, level=RiskFactorLevel.city, reference_id="10")
+    cfg = _mk_cfg(
+        is_active=False, level=RiskFactorLevel.city, reference_id="10"
+    )
     svc.repo.get_by_id.return_value = cfg
     svc.repo.find_by_level_and_reference.return_value = []
 
@@ -233,11 +249,12 @@ def test_update_risk_factor_integrity_error_rollbacks():
     with pytest.raises(ValidationError):
         svc.update_risk_factor(
             cfg.id,
-            {
-                "level": "city",
-                "reference_id": "10",
-                "adjustment_percentage": "0.20",
-            },
+            risk_factor_payload(
+                level="city",
+                reference_id="10",
+                adjustment_percentage="0.20",
+                is_active=True,
+            ),
         )
 
     session.rollback.assert_called_once()

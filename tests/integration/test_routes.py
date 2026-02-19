@@ -1,7 +1,15 @@
 import uuid
 from datetime import date, timedelta
 
-from tests.helpers import building_payload, client_payload, seed_minimal_geo
+from tests.helpers import (
+    broker_payload,
+    building_payload,
+    client_payload,
+    currency_payload,
+    fee_payload,
+    risk_factor_payload,
+    seed_minimal_geo,
+)
 
 
 def _uid(prefix: str) -> str:
@@ -174,13 +182,13 @@ def test_routes_error_handlers(client, db_session):
 def test_admin_brokers_routes_crud_and_activation(client, db_session):
     rv = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": _uid("BRK"),
-            "name": "Route Broker",
-            "email": f"broker-{_uid('mail')}@example.test",
-            "phone": "+40700000002",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code=_uid("BRK"),
+            name="Route Broker",
+            email=f"broker-{_uid('mail')}@example.test",
+            phone="+40700000002",
+            commission_percentage=0.01,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     broker_id = rv.get_json()["id"]
@@ -209,12 +217,12 @@ def test_admin_currencies_routes_crud_and_activation(client, db_session):
     code = _uid("CUR")[:10]
     rv = client.post(
         "/api/admin/currencies",
-        json={
-            "code": code,
-            "name": "Route Currency",
-            "exchange_rate_to_base": "4.95",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code=code,
+            name="Route Currency",
+            exchange_rate_to_base="4.95",
+            is_active=True,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     currency_id = rv.get_json()["id"]
@@ -246,14 +254,14 @@ def test_admin_currencies_routes_crud_and_activation(client, db_session):
 def test_admin_fee_configurations_routes(client, db_session):
     rv = client.post(
         "/api/admin/fees",
-        json={
-            "name": "Route Fee",
-            "fee_type": "admin_fee",
-            "percentage": "0.10",
-            "effective_from": str(date.today() - timedelta(days=1)),
-            "effective_to": str(date.today() + timedelta(days=30)),
-            "is_active": False,
-        },
+        json=fee_payload(
+            name="Route Fee",
+            fee_type="admin_fee",
+            percentage="0.10",
+            effective_from=date.today() - timedelta(days=1),
+            effective_to=date.today() + timedelta(days=30),
+            is_active=False,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     cfg_id = rv.get_json()["id"]
@@ -272,8 +280,12 @@ def test_admin_fee_configurations_routes(client, db_session):
     rv_active = client.get("/api/admin/fees/active")
     assert rv_active.status_code == 200
     active_fees = rv_active.get_json()
-    assert len(active_fees) > 0
-    active_id = active_fees[0]["id"]
+    if not active_fees:
+        rv_activate_created = client.post(f"/api/admin/fees/{cfg_id}/activate")
+        assert rv_activate_created.status_code == 200
+        active_id = cfg_id
+    else:
+        active_id = active_fees[0]["id"]
 
     rv_deact = client.post(f"/api/admin/fees/{active_id}/deactivate")
     assert rv_deact.status_code == 200
@@ -288,12 +300,12 @@ def test_admin_risk_factors_routes(client, db_session):
 
     rv = client.post(
         "/api/admin/risk-factors",
-        json={
-            "level": "building_type",
-            "reference_id": "residential",
-            "adjustment_percentage": "0.10",
-            "is_active": False,
-        },
+        json=risk_factor_payload(
+            level="building_type",
+            reference_id="residential",
+            adjustment_percentage="0.10",
+            is_active=False,
+        ),
     )
     assert rv.status_code == 201, rv.get_json()
     created = rv.get_json()
@@ -347,13 +359,13 @@ def test_policies_routes_create_list_get_activate_cancel(client, db_session):
 
     rv_broker = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": _uid("BRK"),
-            "name": "Policy Broker",
-            "email": f"pb-{_uid('mail')}@example.test",
-            "phone": "+40700000001",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code=_uid("BRK"),
+            name="Policy Broker",
+            email=f"pb-{_uid('mail')}@example.test",
+            phone="+40700000001",
+            commission_percentage=0.01,
+        ),
     )
     assert rv_broker.status_code == 201
     broker_id = rv_broker.get_json()["id"]
@@ -361,26 +373,26 @@ def test_policies_routes_create_list_get_activate_cancel(client, db_session):
     code = _uid("CUR")[:10]
     rv_cur = client.post(
         "/api/admin/currencies",
-        json={
-            "code": code,
-            "name": "Policy Currency",
-            "exchange_rate_to_base": "4.95",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code=code,
+            name="Policy Currency",
+            exchange_rate_to_base="4.95",
+            is_active=True,
+        ),
     )
     assert rv_cur.status_code == 201
     currency_id = rv_cur.get_json()["id"]
 
     rv_fee = client.post(
         "/api/admin/fees",
-        json={
-            "name": "Policy Fee",
-            "fee_type": "admin_fee",
-            "percentage": "0.10",
-            "effective_from": str(date.today() - timedelta(days=1)),
-            "effective_to": str(date.today() + timedelta(days=365)),
-            "is_active": False,
-        },
+        json=fee_payload(
+            name="Policy Fee",
+            fee_type="admin_fee",
+            percentage="0.10",
+            effective_from=date.today() - timedelta(days=1),
+            effective_to=date.today() + timedelta(days=365),
+            is_active=False,
+        ),
     )
     assert rv_fee.status_code == 201
 

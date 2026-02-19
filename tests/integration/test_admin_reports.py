@@ -1,5 +1,11 @@
 from datetime import date, timedelta
-from tests.helpers import seed_minimal_geo, client_payload, building_payload
+from tests.helpers import (
+    broker_payload,
+    building_payload,
+    client_payload,
+    currency_payload,
+    seed_minimal_geo,
+)
 from decimal import Decimal
 from app.models import PolicyModel, CurrencyModel
 
@@ -10,25 +16,25 @@ def test_admin_reports_by_city_basic(client, db_session):
 
     rv_broker = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": "REP-BRK-01",
-            "name": "Report Broker",
-            "email": "report@test.com",
-            "phone": "+40700000019",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code="REP-BRK-01",
+            name="Report Broker",
+            email="report@test.com",
+            phone="+40700000019",
+            commission_percentage=0.01,
+        ),
     )
     assert rv_broker.status_code == 201
     broker_id = rv_broker.get_json()["id"]
 
     rv_cur = client.post(
         "/api/admin/currencies",
-        json={
-            "code": "EUR",
-            "name": "Euro",
-            "exchange_rate_to_base": "5.00",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code="EUR",
+            name="Euro",
+            exchange_rate_to_base="5.00",
+            is_active=True,
+        ),
     )
     assert rv_cur.status_code == 201
     currency_id = rv_cur.get_json()["id"]
@@ -94,25 +100,25 @@ def test_admin_reports_by_broker_basic(client, db_session):
 
     rv_broker = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": "REP-BRK-02",
-            "name": "Report Broker",
-            "email": "reporbroker@test.com",
-            "phone": "+40701000019",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code="REP-BRK-02",
+            name="Report Broker",
+            email="reporbroker@test.com",
+            phone="+40701000019",
+            commission_percentage=0.01,
+        ),
     )
     assert rv_broker.status_code == 201, rv_broker.get_json()
     broker_id = rv_broker.get_json()["id"]
 
     rv_cur = client.post(
         "/api/admin/currencies",
-        json={
-            "code": "USD",
-            "name": "Dollar",
-            "exchange_rate_to_base": "4.87",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code="USD",
+            name="Dollar",
+            exchange_rate_to_base="4.87",
+            is_active=True,
+        ),
     )
     assert rv_cur.status_code == 201, rv_cur.get_json()
     currency_id = rv_cur.get_json()["id"]
@@ -172,13 +178,13 @@ def test_admin_reports_by_city_with_filters(client, db_session):
 
     rv_broker = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": "REP-BRK-03",
-            "name": "Report Broker",
-            "email": "brokerfilters@example.test",
-            "phone": "+40700012019",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code="REP-BRK-03",
+            name="Report Broker",
+            email="brokerfilters@example.test",
+            phone="+40700012019",
+            commission_percentage=0.01,
+        ),
     )
     assert rv_broker.status_code == 201, rv_broker.get_json()
     broker_id = rv_broker.get_json()["id"]
@@ -188,24 +194,24 @@ def test_admin_reports_by_city_with_filters(client, db_session):
 
     rv_cur_chf = client.post(
         "/api/admin/currencies",
-        json={
-            "code": chf_code,
-            "name": "Swiss Franc",
-            "exchange_rate_to_base": "5.57",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code=chf_code,
+            name="Swiss Franc",
+            exchange_rate_to_base="5.57",
+            is_active=True,
+        ),
     )
     assert rv_cur_chf.status_code == 201, rv_cur_chf.get_json()
     chf_id = rv_cur_chf.get_json()["id"]
 
     rv_cur_ron = client.post(
         "/api/admin/currencies",
-        json={
-            "code": ron_code,
-            "name": "Ron",
-            "exchange_rate_to_base": "1.00",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code=ron_code,
+            name="Ron",
+            exchange_rate_to_base="1.00",
+            is_active=True,
+        ),
     )
     assert rv_cur_ron.status_code == 201, rv_cur_ron.get_json()
     ron_id = rv_cur_ron.get_json()["id"]
@@ -411,50 +417,50 @@ def test_admin_reports_by_city_and_by_broker_counts_totals_and_filters(
 
     rv_b1 = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": "REP-MX-BRK-01",
-            "name": "Matrix Broker 1",
-            "email": "mx.b1@test.com",
-            "phone": "+40700000101",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code="REP-MX-BRK-01",
+            name="Matrix Broker 1",
+            email="mx.b1@test.com",
+            phone="+40700000101",
+            commission_percentage=0.01,
+        ),
     )
     assert rv_b1.status_code == 201, rv_b1.get_json()
     broker1_id = rv_b1.get_json()["id"]
 
     rv_b2 = client.post(
         "/api/admin/brokers",
-        json={
-            "broker_code": "REP-MX-BRK-02",
-            "name": "Matrix Broker 2",
-            "email": "mx.b2@test.com",
-            "phone": "+40700000102",
-            "commission_percentage": 0.01,
-        },
+        json=broker_payload(
+            broker_code="REP-MX-BRK-02",
+            name="Matrix Broker 2",
+            email="mx.b2@test.com",
+            phone="+40700000102",
+            commission_percentage=0.01,
+        ),
     )
     assert rv_b2.status_code == 201, rv_b2.get_json()
     broker2_id = rv_b2.get_json()["id"]
 
     rv_chf = client.post(
         "/api/admin/currencies",
-        json={
-            "code": "CHFSWS",
-            "name": "Swiss Franc",
-            "exchange_rate_to_base": "5.57",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code="CHFSWS",
+            name="Swiss Franc",
+            exchange_rate_to_base="5.57",
+            is_active=True,
+        ),
     )
     assert rv_chf.status_code == 201, rv_chf.get_json()
     chf_id = rv_chf.get_json()["id"]
 
     rv_ron = client.post(
         "/api/admin/currencies",
-        json={
-            "code": "RONLEU",
-            "name": "Ron",
-            "exchange_rate_to_base": "1.00",
-            "is_active": True,
-        },
+        json=currency_payload(
+            code="RONLEU",
+            name="Ron",
+            exchange_rate_to_base="1.00",
+            is_active=True,
+        ),
     )
     assert rv_ron.status_code == 201, rv_ron.get_json()
     ron_id = rv_ron.get_json()["id"]
