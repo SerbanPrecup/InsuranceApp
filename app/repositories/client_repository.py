@@ -27,6 +27,14 @@ class ClientRepository:
         stmt = select(ClientModel).where(ClientModel.identifier == identifier)
         return self.session.execute(stmt).scalar_one_or_none()
 
+    def get_by_email(self, client_email: str) -> ClientModel | None:
+        stmt = select(ClientModel).where(ClientModel.email == client_email)
+        return self.session.execute(stmt).scalar_one_or_none()
+
+    def get_by_phone(self, client_phone: str) -> ClientModel | None:
+        stmt = select(ClientModel).where(ClientModel.phone == client_phone)
+        return self.session.execute(stmt).scalar_one_or_none()
+
     def list_paginated(
         self, limit: int, offset: int
     ) -> tuple[list[ClientModel], int]:

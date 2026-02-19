@@ -7,6 +7,8 @@ from app.repositories.client_repository import ClientRepository
 from app.services.errors import ValidationError, NotFoundError, ConflictError
 
 logger = logging.getLogger(__name__)
+EMAIL_ALREADY_EXISTS = "email already exists."
+PHONE_ALREADY_EXISTS = "phone already exists."
 
 
 class ClientService:
@@ -15,15 +17,9 @@ class ClientService:
         self.repo = repo or ClientRepository(session)
 
     def create_client(self, data: dict) -> ClientModel:
-        client_type = data["client_type"].strip().lower()
-        if client_type not in {"individual", "company"}:
-            raise ValidationError(
-                "client_type must be 'individual' or 'company'."
-            )
+        client_type = data["client_type"]
 
-        identifier = data["identifier"].strip()
-        if not identifier:
-            raise ValidationError("identifier is required.")
+        identifier = data["identifier"]
 
         if self.repo.get_by_identifier(identifier):
             logger.info(
@@ -34,25 +30,26 @@ class ClientService:
             raise ConflictError("identifier", "identifier already exists.")
 
         email = data.get("email")
-        email = (
-            email.strip() if isinstance(email, str) and email.strip() else None
-        )
+        if email is not None and self.repo.get_by_email(email):
+            logger.info(
+                "Create client conflict: email already exists email=%s",
+                email,
+            )
+            raise ConflictError("email", EMAIL_ALREADY_EXISTS)
 
         phone = data.get("phone")
-        phone = (
-            phone.strip() if isinstance(phone, str) and phone.strip() else None
-        )
-
+        if phone is not None and self.repo.get_by_phone(phone):
+            logger.info(
+                "Create client conflict: phone already exists phone=%s",
+                phone,
+            )
+            raise ConflictError("phone", PHONE_ALREADY_EXISTS)
+        name = data["name"]
         address = data.get("address")
-        address = (
-            address.strip()
-            if isinstance(address, str) and address.strip()
-            else None
-        )
 
         client = ClientModel(
             client_type=ClientType(client_type),
-            name=data["name"].strip(),
+            name=name,
             identifier=identifier,
             email=email,
             phone=phone,
@@ -64,13 +61,29 @@ class ClientService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while creating client identifier=%s",
                 identifier,
             )
-            self.session.rollback()
+
+            error_message = str(exc.orig).lower()
+
+            if "identifier" in error_message:
+                raise ConflictError(
+                    "identifier", "identifier already exists."
+                ) from exc
+
+            if "email" in error_message:
+                raise ConflictError("email", EMAIL_ALREADY_EXISTS) from exc
+
+            if "phone" in error_message:
+                raise ConflictError("phone", PHONE_ALREADY_EXISTS) from exc
+
             raise ValidationError(
-                "Integrity error (duplicate identifier or invalid data)."
+                "Client could not be created due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info(
@@ -87,41 +100,100 @@ class ClientService:
             logger.info("Client not found client_id=%s", client_id)
             raise NotFoundError("Client", client_id)
 
-        if "identifier" in data:
-            logger.info(
-                "Attempt to change client identifier client_id=%s",
-                client_id,
-            )
-            raise ValidationError("Client identifier cannot be changed.")
+        self._ensure_identifier_not_updated(client_id, data)
+        self._apply_update_fields(client, client_id, data)
+        self._commit_update_client(client_id)
 
-        for field in ("name", "email", "phone", "address"):
-            if field in data and data[field] is not None:
-                setattr(
-                    client,
-                    field,
-                    (
-                        data[field].strip()
-                        if isinstance(data[field], str)
-                        else data[field]
-                    ),
-                )
+        logger.info(
+            "Updated client id=%s fields=%s", client.id, list(data.keys())
+        )
+        return client
 
+    def _ensure_identifier_not_updated(
+        self, client_id: int, data: dict
+    ) -> None:
+        if "identifier" not in data:
+            return
+
+        logger.info(
+            "Attempt to change client identifier client_id=%s",
+            client_id,
+        )
+        raise ValidationError("Client identifier cannot be changed.")
+
+    def _apply_update_fields(
+        self, client: ClientModel, client_id: int, data: dict
+    ) -> None:
+        if "name" in data:
+            client.name = data["name"]
+
+        if "email" in data:
+            email = data.get("email")
+            self._validate_unique_email_for_update(client_id, email)
+            client.email = email
+
+        if "phone" in data:
+            phone = data.get("phone")
+            self._validate_unique_phone_for_update(client_id, phone)
+            client.phone = phone
+
+        if "address" in data:
+            client.address = data.get("address")
+
+    def _validate_unique_email_for_update(
+        self, client_id: int, email: str | None
+    ) -> None:
+        if email is None:
+            return
+
+        existing = self.repo.get_by_email(email)
+        if not existing or existing.id == client_id:
+            return
+
+        logger.info(
+            "Update client conflict: email already exists email=%s",
+            email,
+        )
+        raise ConflictError("email", EMAIL_ALREADY_EXISTS)
+
+    def _validate_unique_phone_for_update(
+        self, client_id: int, phone: str | None
+    ) -> None:
+        if phone is None:
+            return
+
+        existing = self.repo.get_by_phone(phone)
+        if not existing or existing.id == client_id:
+            return
+
+        logger.info(
+            "Update client conflict: phone already exists phone=%s",
+            phone,
+        )
+        raise ConflictError("phone", PHONE_ALREADY_EXISTS)
+
+    def _commit_update_client(self, client_id: int) -> None:
         try:
             self.session.commit()
         except IntegrityError as exc:
-            logger.exception(
-                "IntegrityError while updating client id=%s",
-                client_id,
-            )
             self.session.rollback()
-            raise ValidationError("Integrity error.") from exc
 
-        logger.info(
-            "Updated client id=%s fields=%s",
-            client.id,
-            list(data.keys()),
-        )
-        return client
+            logger.exception(
+                "IntegrityError while updating client id=%s", client_id
+            )
+
+            error_message = str(exc.orig).lower()
+
+            if "email" in error_message:
+                raise ConflictError("email", EMAIL_ALREADY_EXISTS) from exc
+
+            if "phone" in error_message:
+                raise ConflictError("phone", PHONE_ALREADY_EXISTS) from exc
+
+            raise ValidationError(
+                "Client could not be updated due to invalid or "
+                "conflicting data."
+            ) from exc
 
     def get_client_by_id(self, client_id: int) -> ClientModel:
         client = self.repo.get_by_id(client_id)

@@ -18,24 +18,25 @@ class CurrencyService:
         self.repo = repo or CurrencyRepository(session)
 
     def create_currency(self, data: dict) -> CurrencyModel:
-        code = data["code"].strip().upper()
+        code = data["code"]
         if not code:
             raise ValidationError("code is required.")
 
         if self.repo.get_by_code(code):
             raise ConflictError("code", "currency code already exists.")
 
-        name = data["name"].strip()
+        name = data["name"]
         if not name:
             raise ValidationError("name is required.")
 
         exchange_rate = data["exchange_rate_to_base"]
+        is_active = data["is_active"]
 
         currency = CurrencyModel(
             code=code,
             name=name,
             exchange_rate_to_base=exchange_rate,
-            is_active=data.get("is_active", True),
+            is_active=is_active,
         )
 
         self.repo.add(currency)
@@ -43,12 +44,15 @@ class CurrencyService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while creating currency code=%s", code
             )
-            self.session.rollback()
+
             raise ValidationError(
-                "Integrity error while creating currency."
+                "Currency could not be created due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info("Created currency code=%s", code)
@@ -63,22 +67,23 @@ class CurrencyService:
         if "code" in data:
             raise ValidationError("Currency code cannot be changed.")
 
-        if "name" in data and data["name"] is not None:
-            currency.name = data["name"].strip()
+        currency.name = data["name"]
 
-        if "exchange_rate_to_base" in data:
-            currency.exchange_rate_to_base = data["exchange_rate_to_base"]
+        currency.exchange_rate_to_base = data["exchange_rate_to_base"]
 
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while updating currency id=%s",
                 currency_id,
             )
-            self.session.rollback()
+
             raise ValidationError(
-                "Integrity error while updating currency."
+                "Currency could not be updated due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info(
@@ -108,6 +113,7 @@ class CurrencyService:
     def activate_currency(self, currency_id: int) -> CurrencyModel:
         currency = self.repo.get_by_id(currency_id)
         if not currency:
+            logger.info(CURRENCY_NOT_FOUND_LOG, currency_id)
             raise NotFoundError("Currency", currency_id)
 
         if currency.is_active:
@@ -117,12 +123,15 @@ class CurrencyService:
 
         try:
             self.session.commit()
-        except Exception:
-            logger.exception(
-                "Error while activating currency id=%s", currency.id
-            )
+        except IntegrityError as exc:
             self.session.rollback()
-            raise
+            logger.exception(
+                "IntegrityError while activating currency id=%s", currency.id
+            )
+            raise ValidationError(
+                "Currency could not be activated due to invalid or "
+                "conflicting data."
+            ) from exc
         logger.info(
             "Activated currency id=%s code=%s", currency.id, currency.code
         )
@@ -141,12 +150,15 @@ class CurrencyService:
 
         try:
             self.session.commit()
-        except Exception:
-            logger.exception(
-                "Error while deactivating currency id=%s", currency.id
-            )
+        except IntegrityError as exc:
             self.session.rollback()
-            raise
+            logger.exception(
+                "IntegrityError while activating currency id=%s", currency.id
+            )
+            raise ValidationError(
+                "Currency could not be deactivated due to invalid or "
+                "conflicting data."
+            ) from exc
         logger.info(
             "Deactivated currency id=%s code=%s", currency.id, currency.code
         )

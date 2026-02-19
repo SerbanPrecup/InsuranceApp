@@ -29,6 +29,14 @@ class BrokerRepository:
         )
         return self.session.execute(stmt).scalar_one_or_none()
 
+    def get_by_email(self, broker_email: str) -> BrokerModel | None:
+        stmt = select(BrokerModel).where(BrokerModel.email == broker_email)
+        return self.session.execute(stmt).scalar_one_or_none()
+
+    def get_by_phone(self, broker_phone: str) -> BrokerModel | None:
+        stmt = select(BrokerModel).where(BrokerModel.phone == broker_phone)
+        return self.session.execute(stmt).scalar_one_or_none()
+
     def list_paginated(
         self, limit: int, offset: int
     ) -> Tuple[List[BrokerModel], int]:

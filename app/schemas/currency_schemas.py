@@ -1,4 +1,4 @@
-from marshmallow import Schema, fields, validate
+from marshmallow import Schema, fields, validate, pre_load
 
 
 class PlainCurrencySchema(Schema):
@@ -24,6 +24,16 @@ class CurrencyCreateSchema(Schema):
     )
     is_active = fields.Boolean(load_default=True)
 
+    @pre_load
+    def normalize_currency(self, data, **kwargs):
+        if "code" in data and isinstance(data["code"], str):
+            data["code"] = data["code"].strip().upper()
+
+        if "name" in data and isinstance(data["name"], str):
+            data["name"] = data["name"].strip()
+
+        return data
+
 
 class CurrencyUpdateSchema(Schema):
     code = fields.Str(required=False, validate=validate.Length(min=1, max=10))
@@ -34,3 +44,13 @@ class CurrencyUpdateSchema(Schema):
         validate=validate.Range(min=0, min_inclusive=False),
     )
     is_active = fields.Boolean(required=False)
+
+    @pre_load
+    def normalize_currency(self, data, **kwargs):
+        if "code" in data and isinstance(data["code"], str):
+            data["code"] = data["code"].strip().upper()
+
+        if "name" in data and isinstance(data["name"], str):
+            data["name"] = data["name"].strip()
+
+        return data

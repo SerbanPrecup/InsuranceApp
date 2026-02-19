@@ -1,14 +1,18 @@
 import logging
 from typing import List, Tuple
-from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.services.errors import NotFoundError, ValidationError, ConflictError
-from app.models import RiskFactorConfigurationModel, RiskFactorLevel
+from app.models import (
+    RiskFactorConfigurationModel,
+    RiskFactorLevel,
+    BuildingType,
+)
 from app.repositories.risk_factor_configuration_repository import (
     RiskFactorConfigurationRepository,
 )
+from app.repositories.geography_repository import GeographyRepository
 
 logger = logging.getLogger(__name__)
 RISK_FACTOR_NOT_FOUND_LOG = "RiskFactorConfiguration not found cfg_id=%s"
@@ -21,52 +25,30 @@ class RiskFactorConfigurationService:
     def __init__(self, session: Session):
         self.session = session
         self.repo = RiskFactorConfigurationRepository(session)
+        self.geo_repo = GeographyRepository(session)
 
     def list_risk_factors(
         self, limit: int, offset: int
     ) -> Tuple[List[RiskFactorConfigurationModel], int]:
-        total = int(
-            self.session.execute(
-                select(func.count()).select_from(RiskFactorConfigurationModel)
-            ).scalar_one()
-        )
-
-        items = (
-            self.session.execute(
-                select(RiskFactorConfigurationModel)
-                .order_by(RiskFactorConfigurationModel.id.asc())
-                .limit(limit)
-                .offset(offset)
-            )
-            .scalars()
-            .all()
-        )
-
-        return list(items), total
+        return self.repo.list_paginated(limit, offset)
 
     def get_risk_factor(
         self, cfg_id: int
     ) -> RiskFactorConfigurationModel | None:
-        return self.session.get(RiskFactorConfigurationModel, cfg_id)
+        cfg = self.repo.get_by_id(cfg_id)
+        if not cfg:
+            logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
+            raise NotFoundError("RiskFactorConfiguration", cfg_id)
+        return cfg
 
     def create_risk_factor(self, data: dict) -> RiskFactorConfigurationModel:
-        try:
-            level = RiskFactorLevel(data["level"])
-        except Exception as exc:
-            raise ValidationError("Invalid level.") from exc
+        level = RiskFactorLevel(data["level"])
 
         reference_id = data.get("reference_id")
+        self._validate_reference_exists(level=level, reference_id=reference_id)
+
         adjustment_percentage = data.get("adjustment_percentage")
-        is_active = bool(data.get("is_active", True))
-
-        if level is None:
-            raise ValidationError("level is required.")
-        if reference_id is None or not str(reference_id).strip():
-            raise ValidationError("reference_id is required.")
-        if adjustment_percentage is None:
-            raise ValidationError("adjustment_percentage is required.")
-
-        reference_id = str(reference_id).strip()
+        is_active = bool(data.get("is_active"))
 
         if is_active and self._has_active_duplicate(
             level=level, reference_id=reference_id
@@ -95,14 +77,18 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
-                "Risk factor creation failed (level=%s, reference_id=%s)",
+                "IntegrityError while creating risk factor "
+                "(level=%s, reference_id=%s)",
                 level.value,
                 reference_id,
             )
-            self.session.rollback()
+
             raise ValidationError(
-                "Integrity error while creating risk factor."
+                "Risk factor could not be created due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info("Created risk factor configuration id=%s", cfg.id)
@@ -116,28 +102,26 @@ class RiskFactorConfigurationService:
             logger.info(RISK_FACTOR_NOT_FOUND_LOG, cfg_id)
             raise NotFoundError("RiskFactorConfiguration", cfg_id)
 
-        allowed_fields = (
-            "level",
-            "reference_id",
-            "adjustment_percentage",
-            "is_active",
-        )
+        level = cfg.level
+        reference_id = cfg.reference_id
 
-        patches = [
-            (field, data[field])
-            for field in allowed_fields
-            if field in data and data[field] is not None
-        ]
+        if "level" in data:
+            level = RiskFactorLevel(data["level"])
+            cfg.level = level
 
-        for field, value in patches:
-            if field == "reference_id":
-                value = str(value).strip()
-                if not value:
-                    raise ValidationError("reference_id cannot be empty.")
-            elif field == "is_active":
-                value = bool(value)
+        if "reference_id" in data:
+            reference_id = data["reference_id"]
+            cfg.reference_id = reference_id
 
-            setattr(cfg, field, value)
+        if "adjustment_percentage" in data:
+            adjustment_percentage = data["adjustment_percentage"]
+            cfg.adjustment_percentage = adjustment_percentage
+
+        if "is_active" in data:
+            is_active = bool(data.get("is_active"))
+            cfg.is_active = is_active
+
+        self._validate_reference_exists(level=level, reference_id=reference_id)
 
         if cfg.is_active and self._has_active_duplicate(
             level=cfg.level,
@@ -159,12 +143,16 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
-            logger.exception(
-                "IntegrityError while updating risk factor id=%s", cfg_id
-            )
             self.session.rollback()
+
+            logger.exception(
+                "IntegrityError while updating risk factor id=%s",
+                cfg_id,
+            )
+
             raise ValidationError(
-                "Integrity error while updating risk factor."
+                "Risk factor could not be updated due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info("Updated risk factor configuration id=%s", cfg.id)
@@ -186,13 +174,16 @@ class RiskFactorConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while deactivating risk factor id=%s",
                 cfg_id,
             )
-            self.session.rollback()
+
             raise ValidationError(
-                "Integrity error while deactivating risk factor."
+                "Risk factor could not be deactivated due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info("Deactivated risk factor configuration id=%s", cfg.id)
@@ -227,21 +218,48 @@ class RiskFactorConfigurationService:
             )
 
         cfg.is_active = True
+        self._validate_reference_exists(
+            level=cfg.level, reference_id=cfg.reference_id
+        )
 
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while activating risk factor id=%s",
                 cfg_id,
             )
-            self.session.rollback()
+
             raise ValidationError(
-                "Integrity error while activating risk factor."
+                "Risk factor could not be activated due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info("Activated risk factor configuration id=%s", cfg.id)
         return cfg
+
+    def _validate_reference_exists(
+        self, *, level: RiskFactorLevel, reference_id: str
+    ) -> None:
+        if level == RiskFactorLevel.country:
+            if not self.geo_repo.country_exists(reference_id):
+                raise NotFoundError("Country", reference_id)
+
+        elif level == RiskFactorLevel.county:
+            if not self.geo_repo.county_exists(reference_id):
+                raise NotFoundError("County", reference_id)
+
+        elif level == RiskFactorLevel.city:
+            if not self.geo_repo.city_exists(reference_id):
+                raise NotFoundError("City", reference_id)
+
+        elif level == RiskFactorLevel.building_type:
+            try:
+                BuildingType(reference_id)
+            except ValueError:
+                raise ValidationError("Invalid building_type reference.")
 
     def _has_active_duplicate(
         self,

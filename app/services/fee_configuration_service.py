@@ -1,6 +1,5 @@
 import logging
 from datetime import date
-from sqlalchemy import select, and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,30 +25,18 @@ class FeeConfigurationService:
         self.repo = repo or FeeConfigurationRepository(session)
 
     def create_fee_configuration(self, data: dict) -> FeeConfigurationModel:
-        name = data["name"].strip()
-        if not name:
-            raise ValidationError("name is required.")
+        name = data["name"]
 
-        try:
-            fee_type = FeeType(data["fee_type"])
-        except Exception as exc:
-            raise ValidationError("Invalid fee_type.") from exc
+        fee_type = FeeType(data["fee_type"])
 
         percentage = data.get("percentage")
-        if percentage is None:
-            raise ValidationError("percentage is required.")
 
         effective_from = data.get("effective_from")
         effective_to = data.get("effective_to")
 
-        if effective_from and effective_to and effective_from > effective_to:
-            raise ValidationError(
-                "effective_from must be before or equal to effective_to."
-            )
+        is_active = data.get("is_active")
 
-        is_active = data.get("is_active", True)
-
-        if is_active and self._has_active_overlap(
+        if is_active and self.repo._has_active_overlap(
             fee_type=fee_type,
             effective_from=effective_from,
             effective_to=effective_to,
@@ -82,15 +69,27 @@ class FeeConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while creating fee configuration "
                 "type=%s name=%s",
                 fee_type,
                 name,
             )
-            self.session.rollback()
+
+            msg = str(exc.orig).lower()
+
+            if "duplicate key value violates unique constraint" in msg:
+                raise ConflictError(
+                    "fee_configuration",
+                    "A fee configuration with "
+                    "these parameters already exists.",
+                ) from exc
+
             raise ValidationError(
-                "Integrity error while creating fee configuration."
+                "Fee configuration could not be created due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info(
@@ -106,29 +105,31 @@ class FeeConfigurationService:
             logger.info(FEE_CFG_NOT_FOUND_LOG, cfg_id)
             raise NotFoundError("FeeConfiguration", cfg_id)
 
-        allowed_fields = (
-            "name",
-            "fee_type",
-            "percentage",
-            "effective_from",
-            "effective_to",
-            "is_active",
-        )
+        if "name" in data:
+            name = data["name"]
+            cfg.name = name
 
-        for field in allowed_fields:
-            if field in data and data[field] is not None:
-                setattr(cfg, field, data[field])
+        if "fee_type" in data:
+            fee_type = FeeType(data["fee_type"])
+            cfg.fee_type = fee_type
 
-        if (
-            cfg.effective_from
-            and cfg.effective_to
-            and cfg.effective_from > cfg.effective_to
-        ):
-            raise ValidationError(
-                "effective_from must be before or equal to effective_to."
-            )
+        if "percentage" in data:
+            percentage = data.get("percentage")
+            cfg.percentage = percentage
 
-        if cfg.is_active and self._has_active_overlap(
+        if "effective_from" in data:
+            effective_from = data.get("effective_from")
+            cfg.effective_from = effective_from
+
+        if "effective_to" in data:
+            effective_to = data.get("effective_to")
+            cfg.effective_to = effective_to
+
+        if "is_active" in data:
+            is_active = data.get("is_active")
+            cfg.is_active = is_active
+
+        if cfg.is_active and self.repo._has_active_overlap(
             fee_type=cfg.fee_type,
             effective_from=cfg.effective_from,
             effective_to=cfg.effective_to,
@@ -150,16 +151,19 @@ class FeeConfigurationService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while updating fee configuration id=%s",
                 cfg_id,
             )
-            self.session.rollback()
-            raise ValidationError(
-                "Integrity error while updating fee configuration."
-            ) from exc
-        logger.info("Updated fee configuration id=%s", cfg.id)
 
+            raise ValidationError(
+                "Fee configuration could not be updated due to invalid or "
+                "conflicting data."
+            ) from exc
+
+        logger.info("Updated fee configuration id=%s", cfg.id)
         return cfg
 
     def get_fee_configuration_by_id(
@@ -191,7 +195,7 @@ class FeeConfigurationService:
         if cfg.is_active:
             return cfg
 
-        if self._has_active_overlap(
+        if self.repo._has_active_overlap(
             fee_type=cfg.fee_type,
             effective_from=cfg.effective_from,
             effective_to=cfg.effective_to,
@@ -213,14 +217,26 @@ class FeeConfigurationService:
         cfg.is_active = True
         try:
             self.session.commit()
-        except Exception:
-            logger.exception(
-                "Error while activating fee configuration id=%s", cfg.id
-            )
+        except IntegrityError as exc:
             self.session.rollback()
+            logger.exception(
+                "IntegrityError while activating fee configuration id=%s",
+                cfg.id,
+            )
+            raise ValidationError(
+                "Fee configuration could not be activated due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
+            self.session.rollback()
+            logger.exception(
+                "Unexpected error while activating fee configuration id=%s",
+                cfg.id,
+            )
             raise
-        logger.info("Activated fee configuration id=%s", cfg.id)
-        return cfg
+        else:
+            logger.info("Activated fee configuration id=%s", cfg.id)
+            return cfg
 
     def deactivate_fee_configuration(
         self, cfg_id: int
@@ -236,14 +252,26 @@ class FeeConfigurationService:
         cfg.is_active = False
         try:
             self.session.commit()
-        except Exception:
-            logger.exception(
-                "Error while deactivating fee configuration id=%s", cfg.id
-            )
+        except IntegrityError as exc:
             self.session.rollback()
+            logger.exception(
+                "IntegrityError while deactivating fee configuration id=%s",
+                cfg.id,
+            )
+            raise ValidationError(
+                "Fee configuration could not be deactivated due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
+            self.session.rollback()
+            logger.exception(
+                "Unexpected error while deactivating fee configuration id=%s",
+                cfg.id,
+            )
             raise
-        logger.info("Deactivated fee configuration id=%s", cfg.id)
-        return cfg
+        else:
+            logger.info("Deactivated fee configuration id=%s", cfg.id)
+            return cfg
 
     @staticmethod
     def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:
@@ -252,44 +280,3 @@ class FeeConfigurationService:
         if page_size < 1 or page_size > 200:
             raise ValidationError({"page_size": "must be between 1 and 200"})
         return page_size, (page - 1) * page_size
-
-    def _has_active_overlap(
-        self,
-        *,
-        fee_type: FeeType,
-        effective_from: date | None,
-        effective_to: date | None,
-        exclude_id: int | None,
-    ) -> bool:
-        q = select(FeeConfigurationModel.id).where(
-            FeeConfigurationModel.fee_type == fee_type,
-            FeeConfigurationModel.is_active.is_(True),
-        )
-
-        if exclude_id is not None:
-            q = q.where(FeeConfigurationModel.id != exclude_id)
-
-        other_from = FeeConfigurationModel.effective_from
-        other_to = FeeConfigurationModel.effective_to
-
-        cond_other_ends_before_new_starts = and_(
-            other_to.is_not(None),
-            effective_from is not None,
-            other_to < effective_from,
-        )
-
-        cond_other_starts_after_new_ends = and_(
-            other_from.is_not(None),
-            effective_to is not None,
-            other_from > effective_to,
-        )
-
-        overlap_cond = ~or_(
-            cond_other_ends_before_new_starts,
-            cond_other_starts_after_new_ends,
-        )
-
-        q = q.where(overlap_cond).limit(1)
-
-        found = self.session.execute(q).scalar_one_or_none()
-        return found is not None

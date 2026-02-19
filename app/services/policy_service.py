@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
-
+from sqlalchemy.exc import IntegrityError
 from app.models import PolicyModel, PolicyStatus, BrokerStatus
 
 from app.repositories.policy_repository import PolicyRepository
@@ -54,15 +54,9 @@ class PolicyService:
 
     def create_draft(self, data: dict) -> PolicyModel:
         base_premium = data["base_premium"]
-        if base_premium is None or base_premium <= 0:
-            raise ValidationError("base_premium must be > 0")
 
         start_date = data["start_date"]
         end_date = data["end_date"]
-        if start_date is None or end_date is None:
-            raise ValidationError("start_date and end_date are required")
-        if end_date <= start_date:
-            raise ValidationError("end_date must be after start_date")
 
         client_id = data["client_id"]
         client = self.client_repo.get_by_id(client_id)
@@ -117,9 +111,11 @@ class PolicyService:
         self.policy_repo.add(policy)
         try:
             self.session.commit()
-        except Exception:
+        except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
-                "Error while creating draft policy policy_number=%s "
+                "IntegrityError while creating draft policy policy_number=%s "
                 "client_id=%s building_id=%s broker_id=%s currency_id=%s",
                 policy.policy_number,
                 client_id,
@@ -127,7 +123,24 @@ class PolicyService:
                 broker_id,
                 currency_id,
             )
+
+            raise ValidationError(
+                "Policy could not be created due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
             self.session.rollback()
+
+            logger.exception(
+                "Unexpected error while creating "
+                "draft policy policy_number=%s "
+                "client_id=%s building_id=%s broker_id=%s currency_id=%s",
+                policy.policy_number,
+                client_id,
+                building_id,
+                broker_id,
+                currency_id,
+            )
             raise
 
         logger.info(
@@ -194,20 +207,37 @@ class PolicyService:
 
         try:
             self.session.commit()
-        except Exception:
+        except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
-                "Error while activating policy id=%s policy_number=%s",
+                "IntegrityError while activating "
+                "policy id=%s policy_number=%s",
                 policy.id,
                 policy.policy_number,
             )
+
+            raise ValidationError(
+                "Policy could not be activated due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
             self.session.rollback()
+
+            logger.exception(
+                "Unexpected error while activating "
+                "policy id=%s policy_number=%s",
+                policy.id,
+                policy.policy_number,
+            )
             raise
-        logger.info(
-            "Activated policy id=%s policy_number=%s",
-            policy.id,
-            policy.policy_number,
-        )
-        return policy
+        else:
+            logger.info(
+                "Activated policy id=%s policy_number=%s",
+                policy.id,
+                policy.policy_number,
+            )
+            return policy
 
     def cancel(self, policy_id: int, *, reason: str) -> PolicyModel:
         policy = self.policy_repo.get_by_id(policy_id)
@@ -218,29 +248,43 @@ class PolicyService:
         if policy.status != PolicyStatus.active:
             raise ValidationError("Only Active policies can be cancelled")
 
-        if not reason or not reason.strip():
-            raise ValidationError("Cancellation reason is required")
-
         policy.status = PolicyStatus.cancelled
         policy.cancelled_at = datetime.now(timezone.utc)
-        policy.cancellation_reason = reason.strip()
+        policy.cancellation_reason = reason
 
         try:
             self.session.commit()
-        except Exception:
+        except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
-                "Error while cancelling policy id=%s policy_number=%s",
+                "IntegrityError while cancelling "
+                "policy id=%s policy_number=%s",
                 policy.id,
                 policy.policy_number,
             )
+
+            raise ValidationError(
+                "Policy could not be cancelled due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
             self.session.rollback()
+
+            logger.exception(
+                "Unexpected error while cancelling "
+                "policy id=%s policy_number=%s",
+                policy.id,
+                policy.policy_number,
+            )
             raise
-        logger.info(
-            "Cancelled policy id=%s policy_number=%s",
-            policy.id,
-            policy.policy_number,
-        )
-        return policy
+        else:
+            logger.info(
+                "Cancelled policy id=%s policy_number=%s",
+                policy.id,
+                policy.policy_number,
+            )
+            return policy
 
     def _generate_policy_number(self) -> str:
         return f"POL-{uuid4().hex[:12].upper()}"

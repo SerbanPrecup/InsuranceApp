@@ -2,10 +2,10 @@ import logging
 from datetime import date
 from typing import List, Optional, Tuple
 
-from sqlalchemy import select, func, and_
+from sqlalchemy import select, func, and_, or_
 from sqlalchemy.orm import Session
 
-from app.models import FeeConfigurationModel
+from app.models import FeeConfigurationModel, FeeType
 
 logger = logging.getLogger(__name__)
 
@@ -61,3 +61,44 @@ class FeeConfigurationRepository:
             .all()
         )
         return list(items), total
+
+    def _has_active_overlap(
+        self,
+        *,
+        fee_type: FeeType,
+        effective_from: date | None,
+        effective_to: date | None,
+        exclude_id: int | None,
+    ) -> bool:
+        q = select(FeeConfigurationModel.id).where(
+            FeeConfigurationModel.fee_type == fee_type,
+            FeeConfigurationModel.is_active.is_(True),
+        )
+
+        if exclude_id is not None:
+            q = q.where(FeeConfigurationModel.id != exclude_id)
+
+        other_from = FeeConfigurationModel.effective_from
+        other_to = FeeConfigurationModel.effective_to
+
+        cond_other_ends_before_new_starts = and_(
+            other_to.is_not(None),
+            effective_from is not None,
+            other_to < effective_from,
+        )
+
+        cond_other_starts_after_new_ends = and_(
+            other_from.is_not(None),
+            effective_to is not None,
+            other_from > effective_to,
+        )
+
+        overlap_cond = ~or_(
+            cond_other_ends_before_new_starts,
+            cond_other_starts_after_new_ends,
+        )
+
+        q = q.where(overlap_cond).limit(1)
+
+        found = self.session.execute(q).scalar_one_or_none()
+        return found is not None

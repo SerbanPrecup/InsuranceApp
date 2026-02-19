@@ -35,6 +35,9 @@ class GeographyRepository:
     def get_country(self, country_id: int) -> CountryModel | None:
         return self.session.get(CountryModel, country_id)
 
+    def country_exists(self, country_id: int) -> bool:
+        return self.get_country(country_id) is not None
+
     def list_counties_for_country_paginated(
         self, country_id: int, limit: int, offset: int
     ) -> tuple[list[CountyModel], int]:
@@ -54,6 +57,9 @@ class GeographyRepository:
 
     def get_county(self, county_id: int) -> CountyModel | None:
         return self.session.get(CountyModel, county_id)
+
+    def county_exists(self, county_id: int) -> bool:
+        return self.get_county(county_id) is not None
 
     def list_cities_for_county_paginated(
         self, county_id: int, limit: int, offset: int

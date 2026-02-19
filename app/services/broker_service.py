@@ -20,10 +20,6 @@ class BrokerService:
 
     def create_broker(self, data: dict) -> BrokerModel:
         broker_code = data.get("broker_code")
-        if not isinstance(broker_code, str) or not broker_code.strip():
-            raise ValidationError("broker_code is required.")
-
-        broker_code = broker_code.strip()
 
         if self.broker_repo.get_by_code(broker_code):
             logger.info(
@@ -34,25 +30,22 @@ class BrokerService:
             raise ConflictError("broker_code", "broker_code already exists.")
 
         name = data.get("name")
-        if not isinstance(name, str) or not name.strip():
-            raise ValidationError("name is required.")
-
         email = data.get("email")
-        email = (
-            email.strip() if isinstance(email, str) and email.strip() else None
-        )
-
+        if email is not None and self.broker_repo.get_by_email(email):
+            logger.info(
+                "Create broker conflict: email already exists email=%s",
+                email,
+            )
+            raise ConflictError("email", "email already exists.")
         phone = data.get("phone")
-        phone = (
-            phone.strip() if isinstance(phone, str) and phone.strip() else None
-        )
+        if phone is not None and self.broker_repo.get_by_phone(phone):
+            logger.info(
+                "Create broker conflict: phone already exists phone=%s",
+                phone,
+            )
+            raise ConflictError("phone", "phone already exists.")
 
-        status = data.get("status", BrokerStatus.active)
-        if isinstance(status, str):
-            try:
-                status = BrokerStatus(status)
-            except ValueError:
-                raise ValidationError("Invalid broker status.")
+        status = BrokerStatus(data.get("status"))
 
         commission_percentage = data.get("commission_percentage")
 
@@ -69,13 +62,16 @@ class BrokerService:
         try:
             self.session.commit()
         except IntegrityError as exc:
+            self.session.rollback()
+
             logger.exception(
                 "IntegrityError while creating broker broker_code=%s",
                 broker_code,
             )
-            self.session.rollback()
+
             raise ValidationError(
-                "Integrity error (duplicate broker_code or invalid data)."
+                "Broker could not be created due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info(
@@ -87,51 +83,92 @@ class BrokerService:
         return broker
 
     def update_broker(self, broker_id: int, data: dict) -> BrokerModel:
-        broker = self.broker_repo.get_by_id(broker_id)
-        if not broker:
-            logger.info(BROKER_NOT_FOUND_LOG, broker_id)
-            raise NotFoundError("Broker", broker_id)
-
-        if "broker_code" in data:
-            logger.info(
-                "Attempt to change broker_code broker_id=%s", broker_id
-            )
-            raise ValidationError("Broker code cannot be changed.")
-
-        allowed_fields = ("name", "email", "phone", "commission_percentage")
-
-        patches = [
-            (field, data[field])
-            for field in allowed_fields
-            if field in data and data[field] is not None
-        ]
-
-        for field, value in patches:
-            if field == "name":
-                value = str(value).strip()
-                if not value:
-                    raise ValidationError("name cannot be empty.")
-
-            elif field in ("email", "phone"):
-                value = (
-                    value.strip()
-                    if isinstance(value, str) and value.strip()
-                    else None
-                )
-
-            setattr(broker, field, value)
-
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            logger.exception(
-                "IntegrityError while updating broker id=%s", broker_id
-            )
-            self.session.rollback()
-            raise ValidationError("Integrity error.") from exc
+        broker = self.get_broker_by_id(broker_id)
+        self._validate_broker_code_unchanged(broker_id, data)
+        self._apply_update_fields(broker, broker_id, data)
+        self._commit_update(broker_id)
 
         logger.info("Updated broker id=%s", broker.id)
         return broker
+
+    def _validate_broker_code_unchanged(
+        self, broker_id: int, data: dict
+    ) -> None:
+        if "broker_code" not in data:
+            return
+
+        logger.info("Attempt to change broker_code broker_id=%s", broker_id)
+        raise ValidationError("Broker code cannot be changed.")
+
+    def _apply_update_fields(
+        self,
+        broker: BrokerModel,
+        broker_id: int,
+        data: dict,
+    ) -> None:
+        if "name" in data:
+            broker.name = data["name"]
+
+        if "email" in data:
+            email = data.get("email")
+            self._validate_unique_email(broker_id, email)
+            broker.email = email
+
+        if "phone" in data:
+            phone = data.get("phone")
+            self._validate_unique_phone(broker_id, phone)
+            broker.phone = phone
+
+        if "commission_percentage" in data:
+            broker.commission_percentage = data.get("commission_percentage")
+
+    def _validate_unique_email(
+        self, broker_id: int, email: str | None
+    ) -> None:
+        if email is None:
+            return
+
+        existing = self.broker_repo.get_by_email(email)
+        if not existing or existing.id == broker_id:
+            return
+
+        logger.info(
+            "Update broker conflict: email already exists email=%s",
+            email,
+        )
+        raise ConflictError("email", "email already exists.")
+
+    def _validate_unique_phone(
+        self, broker_id: int, phone: str | None
+    ) -> None:
+        if phone is None:
+            return
+
+        existing = self.broker_repo.get_by_phone(phone)
+        if not existing or existing.id == broker_id:
+            return
+
+        logger.info(
+            "Update broker conflict: phone already exists phone=%s",
+            phone,
+        )
+        raise ConflictError("phone", "phone already exists.")
+
+    def _commit_update(self, broker_id: int) -> None:
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+
+            logger.exception(
+                "IntegrityError while updating broker id=%s",
+                broker_id,
+            )
+
+            raise ValidationError(
+                "Broker could not be updated due to invalid or "
+                "conflicting data."
+            ) from exc
 
     def get_broker_by_id(self, broker_id: int) -> BrokerModel:
         broker = self.broker_repo.get_by_id(broker_id)
@@ -152,9 +189,25 @@ class BrokerService:
         broker.status = BrokerStatus.active
         try:
             self.session.commit()
-        except Exception:
-            logger.exception("Error while activating broker id=%s", broker.id)
+        except IntegrityError as exc:
             self.session.rollback()
+
+            logger.exception(
+                "IntegrityError while activating broker id=%s",
+                broker.id,
+            )
+
+            raise ValidationError(
+                "Broker could not be activated due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
+            self.session.rollback()
+
+            logger.exception(
+                "Unexpected error while activating broker id=%s",
+                broker.id,
+            )
             raise
 
         logger.info(
@@ -176,11 +229,25 @@ class BrokerService:
         broker.status = BrokerStatus.inactive
         try:
             self.session.commit()
-        except Exception:
-            logger.exception(
-                "Error while deactivating broker id=%s", broker.id
-            )
+        except IntegrityError as exc:
             self.session.rollback()
+
+            logger.exception(
+                "IntegrityError while dectivating broker id=%s",
+                broker.id,
+            )
+
+            raise ValidationError(
+                "Broker could not be deactivated due to invalid or "
+                "conflicting data."
+            ) from exc
+        except Exception:
+            self.session.rollback()
+
+            logger.exception(
+                "Unexpected error while deactivating broker id=%s",
+                broker.id,
+            )
             raise
 
         logger.info(

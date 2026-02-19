@@ -36,7 +36,7 @@ class BrokerModel(db.Model):
         default=BrokerStatus.active,
     )
     commission_percentage: Mapped[Optional[Decimal]] = mapped_column(
-        Numeric(5, 2), nullable=True
+        Numeric(5, 2), nullable=False
     )
 
     policies: Mapped[List["PolicyModel"]] = relationship(

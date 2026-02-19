@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models import BuildingModel, BuildingType, RiskIndicator
 from app.repositories.building_repository import BuildingRepository
 from app.repositories.client_repository import ClientRepository
+from app.repositories.geography_repository import GeographyRepository
 from app.services.errors import ValidationError, NotFoundError
 
 logger = logging.getLogger(__name__)
@@ -16,10 +17,12 @@ class BuildingService:
         session: Session,
         repo: BuildingRepository | None = None,
         client_repo: ClientRepository | None = None,
+        geo_repo: GeographyRepository | None = None,
     ):
         self.session = session
         self.repo = repo or BuildingRepository(session)
         self.client_repo = client_repo or ClientRepository(session)
+        self.geo_repo = geo_repo or GeographyRepository(session)
 
     def list_client_buildings(
         self, *, client_id: int, page: int = 1, page_size: int = 20
@@ -46,27 +49,30 @@ class BuildingService:
             logger.info("Client not found client_id=%s", client_id)
             raise NotFoundError("Client", client_id)
 
+        city_id = data["city_id"]
+        if not self.geo_repo.city_exists(city_id):
+            logger.info("City not found city_id=%s", city_id)
+            raise NotFoundError("City", city_id)
+
         insured_value = data.get("insured_value")
-        if insured_value is None or insured_value <= 0:
-            raise ValidationError("insured_value must be > 0.")
 
-        try:
-            building_type = BuildingType(data["building_type"])
-        except Exception as exc:
-            raise ValidationError("Invalid building_type.") from exc
+        building_type = BuildingType(data["building_type"])
 
-        risk_indicator = None
-        if data.get("risk_indicator") is not None:
-            try:
-                risk_indicator = RiskIndicator(data["risk_indicator"])
-            except Exception as exc:
-                raise ValidationError("Invalid risk_indicator.") from exc
+        risk_indicator_raw = data.get("risk_indicator")
+        risk_indicator = (
+            RiskIndicator(risk_indicator_raw)
+            if risk_indicator_raw is not None
+            else None
+        )
+
+        street = data.get("street")
+        number = data.get("number")
 
         building = BuildingModel(
             owner_id=client_id,
-            city_id=data["city_id"],
-            street=data["street"].strip(),
-            number=data["number"].strip(),
+            city_id=city_id,
+            street=street,
+            number=number,
             construction_year=data.get("construction_year"),
             floors=data.get("floors"),
             surface_area=data.get("surface_area"),
@@ -80,17 +86,16 @@ class BuildingService:
         try:
             self.session.commit()
         except IntegrityError as exc:
-            logger.exception(
-                (
-                    "IntegrityError while creating building "
-                    "client_id=%s city_id=%s"
-                ),
-                client_id,
-                data.get("city_id"),
-            )
             self.session.rollback()
+            logger.exception(
+                "IntegrityError while creating building "
+                "client_id=%s city_id=%s",
+                client_id,
+                city_id,
+            )
             raise ValidationError(
-                "Integrity error (invalid city_id or other constraint)."
+                "Building could not be created. "
+                "Please verify the provided data."
             ) from exc
 
         logger.info(
@@ -110,29 +115,9 @@ class BuildingService:
             logger.info("Building not found building_id=%s", building_id)
             raise NotFoundError("Building", building_id)
 
-        if "owner_id" in data:
-            logger.info(
-                "Attempt to change building owner building_id=%s",
-                building_id,
-            )
-            raise ValidationError("Building owner cannot be changed.")
-
-        self._update_address_fields(building, data)
-        self._update_basic_fields(building, data)
-        self._update_building_type(building, data)
-        self._update_risk_indicator(building, data)
-
-        self._validate_insured_value(data)
-
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            logger.exception(
-                "IntegrityError while updating building id=%s",
-                building.id,
-            )
-            self.session.rollback()
-            raise ValidationError("Integrity error.") from exc
+        self._ensure_owner_unchanged(building_id, data)
+        self._apply_update_fields(building, data)
+        self._commit_building_update(building.id)
 
         logger.info(
             "Updated building id=%s fields=%s",
@@ -141,58 +126,66 @@ class BuildingService:
         )
         return building
 
-    def _update_address_fields(
-        self, building: BuildingModel, data: dict
-    ) -> None:
-        for field in ("street", "number"):
-            if field in data and data[field] is not None:
-                setattr(building, field, data[field].strip())
-
-    def _update_basic_fields(
-        self, building: BuildingModel, data: dict
-    ) -> None:
-        for field in (
-            "construction_year",
-            "floors",
-            "surface_area",
-            "insured_value",
-            "city_id",
-        ):
-            if field in data:
-                setattr(building, field, data[field])
-
-    def _update_building_type(
-        self, building: BuildingModel, data: dict
-    ) -> None:
-        if "building_type" in data and data["building_type"] is not None:
-            try:
-                building.building_type = BuildingType(data["building_type"])
-            except Exception as exc:
-                raise ValidationError("Invalid building_type.") from exc
-
-    def _update_risk_indicator(
-        self, building: BuildingModel, data: dict
-    ) -> None:
-        if "risk_indicator" not in data:
+    def _ensure_owner_unchanged(self, building_id: int, data: dict) -> None:
+        if "owner_id" not in data:
             return
 
-        value = data["risk_indicator"]
-        if value is None:
-            building.risk_indicator = None
-            return
+        logger.info(
+            "Attempt to change building owner building_id=%s",
+            building_id,
+        )
+        raise ValidationError("Building owner cannot be changed.")
 
+    def _apply_update_fields(self, building: BuildingModel, data: dict) -> None:
+        if "city_id" in data:
+            city_id = data["city_id"]
+            if not self.geo_repo.city_exists(city_id):
+                logger.info("City not found city_id=%s", city_id)
+                raise NotFoundError("City", city_id)
+            building.city_id = city_id
+
+        if "building_type" in data:
+            building.building_type = BuildingType(data["building_type"])
+
+        if "risk_indicator" in data:
+            risk_indicator_raw = data.get("risk_indicator")
+            building.risk_indicator = (
+                RiskIndicator(risk_indicator_raw)
+                if risk_indicator_raw is not None
+                else None
+            )
+
+        if "street" in data:
+            building.street = data.get("street")
+
+        if "number" in data:
+            building.number = data.get("number")
+
+        if "construction_year" in data:
+            building.construction_year = data.get("construction_year")
+
+        if "floors" in data:
+            building.floors = data.get("floors")
+
+        if "surface_area" in data:
+            building.surface_area = data.get("surface_area")
+
+        if "insured_value" in data:
+            building.insured_value = data.get("insured_value")
+
+    def _commit_building_update(self, building_id: int) -> None:
         try:
-            building.risk_indicator = RiskIndicator(value)
-        except Exception as exc:
-            raise ValidationError("Invalid risk_indicator.") from exc
-
-    def _validate_insured_value(self, data: dict) -> None:
-        if (
-            "insured_value" in data
-            and data["insured_value"] is not None
-            and data["insured_value"] <= 0
-        ):
-            raise ValidationError("insured_value must be > 0.")
+            self.session.commit()
+        except IntegrityError as exc:
+            logger.exception(
+                "IntegrityError while updating building id=%s",
+                building_id,
+            )
+            self.session.rollback()
+            raise ValidationError(
+                "Building could not be updated due to invalid or "
+                "conflicting data."
+            ) from exc
 
     @staticmethod
     def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:
