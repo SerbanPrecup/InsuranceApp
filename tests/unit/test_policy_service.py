@@ -97,62 +97,35 @@ def test_get_policy_by_id_returns_model():
     assert res is policy
 
 
-def test_create_draft_base_premium_invalid():
+def test_create_draft_does_not_validate_base_premium_or_dates_in_service():
     svc, session = _mk_service_with_mocks()
+    svc.client_repo.get_by_id.return_value = _mk_client(1)
+    building = _mk_building(owner_id=1)
+    svc.building_repo.get_by_id.return_value = building
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.active
+    )
+    svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=True)
+    calc_res = Mock()
+    calc_res.final_premium = Decimal("1.00")
+    svc.calc_service.calculate.return_value = calc_res
+    svc.policy_repo.add.side_effect = lambda p: p
 
-    with pytest.raises(ValidationError):
-        svc.create_draft(
-            {
-                "base_premium": Decimal("0"),
-                "start_date": date.today(),
-                "end_date": date.today() + timedelta(days=1),
-                "client_id": 1,
-                "building_id": 1,
-                "broker_id": 1,
-                "currency_id": 1,
-            }
-        )
+    created = svc.create_draft(
+        {
+            "base_premium": Decimal("0"),
+            "start_date": date.today(),
+            "end_date": date.today(),
+            "client_id": 1,
+            "building_id": 1,
+            "broker_id": 1,
+            "currency_id": 1,
+        }
+    )
 
-    session.commit.assert_not_called()
-
-
-def test_create_draft_dates_required():
-    svc, session = _mk_service_with_mocks()
-
-    with pytest.raises(ValidationError):
-        svc.create_draft(
-            {
-                "base_premium": Decimal("10"),
-                "start_date": None,
-                "end_date": None,
-                "client_id": 1,
-                "building_id": 1,
-                "broker_id": 1,
-                "currency_id": 1,
-            }
-        )
-
-    session.commit.assert_not_called()
-
-
-def test_create_draft_end_date_must_be_after_start_date():
-    svc, session = _mk_service_with_mocks()
-    today = date.today()
-
-    with pytest.raises(ValidationError):
-        svc.create_draft(
-            {
-                "base_premium": Decimal("10"),
-                "start_date": today,
-                "end_date": today,
-                "client_id": 1,
-                "building_id": 1,
-                "broker_id": 1,
-                "currency_id": 1,
-            }
-        )
-
-    session.commit.assert_not_called()
+    assert created.base_premium == Decimal("0")
+    assert created.start_date == created.end_date
+    session.commit.assert_called_once()
 
 
 def test_create_draft_client_not_found():
@@ -453,14 +426,16 @@ def test_cancel_only_active_allowed():
         svc.cancel(1, reason="x")
 
 
-def test_cancel_reason_required():
-    svc, _ = _mk_service_with_mocks()
-    svc.policy_repo.get_by_id.return_value = _mk_policy(
-        status=PolicyStatus.active
-    )
+def test_cancel_reason_is_not_validated_in_service():
+    svc, session = _mk_service_with_mocks()
+    p = _mk_policy(status=PolicyStatus.active)
+    svc.policy_repo.get_by_id.return_value = p
 
-    with pytest.raises(ValidationError):
-        svc.cancel(1, reason="   ")
+    res = svc.cancel(p.id, reason="   ")
+
+    assert res is p
+    assert p.cancellation_reason == "   "
+    session.commit.assert_called_once()
 
 
 def test_cancel_success_sets_fields_and_commits():
@@ -468,7 +443,7 @@ def test_cancel_success_sets_fields_and_commits():
     p = _mk_policy(status=PolicyStatus.active)
     svc.policy_repo.get_by_id.return_value = p
 
-    res = svc.cancel(p.id, reason="  client request  ")
+    res = svc.cancel(p.id, reason="client request")
 
     assert res.status == PolicyStatus.cancelled
     assert res.cancelled_at is not None

@@ -29,15 +29,16 @@ def _mk_currency(
     return c
 
 
-def test_create_currency_code_required():
+def test_create_currency_empty_code_raises():
     svc, session, _ = _mk_service_with_mocks()
 
     with pytest.raises(ValidationError):
         svc.create_currency(
             {
-                "code": "   ",
+                "code": "",
                 "name": "Euro",
                 "exchange_rate_to_base": "4.95",
+                "is_active": True,
             }
         )
 
@@ -60,7 +61,7 @@ def test_create_currency_conflict_when_code_exists():
     session.commit.assert_not_called()
 
 
-def test_create_currency_name_required():
+def test_create_currency_empty_name_raises():
     svc, session, repo = _mk_service_with_mocks()
     repo.get_by_code.return_value = None
 
@@ -68,15 +69,16 @@ def test_create_currency_name_required():
         svc.create_currency(
             {
                 "code": "EUR",
-                "name": "   ",
+                "name": "",
                 "exchange_rate_to_base": "4.95",
+                "is_active": True,
             }
         )
 
     session.commit.assert_not_called()
 
 
-def test_create_currency_success_trims_and_commits():
+def test_create_currency_uses_payload_as_is_and_commits():
     svc, session, repo = _mk_service_with_mocks()
     repo.get_by_code.return_value = None
     repo.add.side_effect = lambda c: c
@@ -86,14 +88,15 @@ def test_create_currency_success_trims_and_commits():
             "code": " eur ",
             "name": " Euro ",
             "exchange_rate_to_base": "4.95",
+            "is_active": True,
         }
     )
 
     repo.add.assert_called_once()
     session.commit.assert_called_once()
 
-    assert currency.code == "EUR"
-    assert currency.name == "Euro"
+    assert currency.code == " eur "
+    assert currency.name == " Euro "
     assert currency.is_active is True
 
 
@@ -109,6 +112,7 @@ def test_create_currency_integrity_error_rollbacks():
                 "code": "EUR",
                 "name": "Euro",
                 "exchange_rate_to_base": "4.95",
+                "is_active": True,
             }
         )
 
@@ -145,7 +149,7 @@ def test_update_currency_updates_fields_and_commits():
     )
 
     assert res is currency
-    assert currency.name == "Euro Updated"
+    assert currency.name == " Euro Updated "
     assert currency.exchange_rate_to_base == "5.10"
     session.commit.assert_called_once()
 
@@ -157,7 +161,9 @@ def test_update_currency_integrity_error_rollbacks():
     session.commit.side_effect = IntegrityError("x", "y", "z")
 
     with pytest.raises(ValidationError):
-        svc.update_currency(currency.id, {"name": "X"})
+        svc.update_currency(
+            currency.id, {"name": "X", "exchange_rate_to_base": "4.99"}
+        )
 
     session.rollback.assert_called_once()
 

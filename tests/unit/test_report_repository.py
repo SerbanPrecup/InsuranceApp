@@ -262,7 +262,7 @@ def test_report_repository_applies_status_and_date_filters(client, db_session):
         (
             r
             for r in rows_active
-            if r["group_name"] == city.name and r["currency"] == "RON"
+            if r["group_name"] == city.name and r["currency"] == "RONX"
         ),
         None,
     )

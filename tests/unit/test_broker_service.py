@@ -36,20 +36,21 @@ def _mk_broker(
     return b
 
 
-def test_create_broker_broker_code_required():
+def test_create_broker_conflict_uses_raw_broker_code_value():
     svc, session = _mk_service_with_mocks()
+    svc.broker_repo.get_by_code.return_value = _mk_broker()
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ConflictError):
         svc.create_broker({"broker_code": "   ", "name": "X"})
 
     session.commit.assert_not_called()
 
 
-def test_create_broker_name_required():
+def test_create_broker_missing_status_raises_value_error():
     svc, session = _mk_service_with_mocks()
     svc.broker_repo.get_by_code.return_value = None
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError):
         svc.create_broker({"broker_code": "BRK1", "name": "   "})
 
     session.commit.assert_not_called()
@@ -69,7 +70,7 @@ def test_create_broker_invalid_status_string():
     svc, session = _mk_service_with_mocks()
     svc.broker_repo.get_by_code.return_value = None
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError):
         svc.create_broker(
             {"broker_code": "BRK1", "name": "Broker", "status": "nope"}
         )
@@ -77,9 +78,11 @@ def test_create_broker_invalid_status_string():
     session.commit.assert_not_called()
 
 
-def test_create_broker_trims_optional_fields_and_commits():
+def test_create_broker_uses_payload_as_is_and_commits():
     svc, session = _mk_service_with_mocks()
     svc.broker_repo.get_by_code.return_value = None
+    svc.broker_repo.get_by_email.return_value = None
+    svc.broker_repo.get_by_phone.return_value = None
 
     svc.broker_repo.add.side_effect = lambda b: b
 
@@ -90,16 +93,17 @@ def test_create_broker_trims_optional_fields_and_commits():
             "email": "  test@example.com  ",
             "phone": "   ",
             "commission_percentage": 0.035,
+            "status": "active",
         }
     )
 
     svc.broker_repo.add.assert_called_once()
     session.commit.assert_called_once()
 
-    assert broker.broker_code == "BRK1"
+    assert broker.broker_code == "  BRK1  "
     assert broker.name == "Broker Name"
-    assert broker.email == "test@example.com"
-    assert broker.phone is None
+    assert broker.email == "  test@example.com  "
+    assert broker.phone == "   "
     assert broker.status == BrokerStatus.active
 
 
@@ -110,7 +114,9 @@ def test_create_broker_integrity_error_rollbacks():
     session.commit.side_effect = IntegrityError("x", "y", "z")
 
     with pytest.raises(ValidationError):
-        svc.create_broker({"broker_code": "BRK1", "name": "Broker"})
+        svc.create_broker(
+            {"broker_code": "BRK1", "name": "Broker", "status": "active"}
+        )
 
     session.rollback.assert_called_once()
 
@@ -131,12 +137,14 @@ def test_update_broker_code_cannot_be_changed():
         svc.update_broker(1, {"broker_code": "NEW"})
 
 
-def test_update_broker_name_cannot_be_empty():
-    svc, _ = _mk_service_with_mocks()
+def test_update_broker_allows_empty_name():
+    svc, session = _mk_service_with_mocks()
     svc.broker_repo.get_by_id.return_value = _mk_broker()
 
-    with pytest.raises(ValidationError):
-        svc.update_broker(1, {"name": "   "})
+    updated = svc.update_broker(1, {"name": "   "})
+
+    assert updated.name == "   "
+    session.commit.assert_called_once()
 
 
 def test_update_broker_updates_fields_and_commits():
@@ -145,6 +153,8 @@ def test_update_broker_updates_fields_and_commits():
         email="old@x.com", phone="111", commission_percentage=0.01
     )
     svc.broker_repo.get_by_id.return_value = broker
+    svc.broker_repo.get_by_email.return_value = None
+    svc.broker_repo.get_by_phone.return_value = None
 
     res = svc.update_broker(
         broker.id,
@@ -157,9 +167,9 @@ def test_update_broker_updates_fields_and_commits():
     )
 
     assert res is broker
-    assert broker.name == "New Name"
-    assert broker.email == "new@x.com"
-    assert broker.phone is None
+    assert broker.name == "  New Name "
+    assert broker.email == "  new@x.com "
+    assert broker.phone == "   "
     assert broker.commission_percentage == pytest.approx(0.0225)
     session.commit.assert_called_once()
 

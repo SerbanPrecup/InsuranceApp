@@ -48,8 +48,8 @@ def test_full_flow_client_building_policy(client, db_session):
     rv = client.post(
         "/api/admin/risk-factors",
         json={
-            "level": "city",
-            "reference_id": str(city.id),
+            "level": "building_type",
+            "reference_id": "residential",
             "adjustment_percentage": "0.10",
             "is_active": True,
         },

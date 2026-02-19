@@ -20,6 +20,8 @@ def test_create_client_success_commits_and_returns_model():
     session = Mock()
     repo = Mock(spec=ClientRepository)
     repo.get_by_identifier.return_value = None
+    repo.get_by_email.return_value = None
+    repo.get_by_phone.return_value = None
     repo.add.side_effect = lambda c: c
 
     svc = ClientService(session, repo=repo)
@@ -102,10 +104,12 @@ def test_update_client_identifier_change_forbidden():
         svc.update_client(existing.id, {"identifier": "NEW"})
 
 
-def test_update_client_strip_string_fields_and_commit():
+def test_update_client_uses_raw_string_fields_and_commit():
     session = Mock()
     repo = Mock(spec=ClientRepository)
     existing = make_client_model(identifier="ID2", name="Old Name")
+    repo.get_by_email.return_value = None
+    repo.get_by_phone.return_value = None
     repo.get_by_id.return_value = existing
 
     svc = ClientService(session, repo=repo)
@@ -117,9 +121,9 @@ def test_update_client_strip_string_fields_and_commit():
     }
     updated = svc.update_client(existing.id, payload)
 
-    assert updated.name == "New Name"
-    assert updated.email == "e@x.t"
-    assert updated.phone == "+400"
+    assert updated.name == "  New Name  "
+    assert updated.email == "  e@x.t  "
+    assert updated.phone == "  +400  "
     session.commit.assert_called_once()
 
 

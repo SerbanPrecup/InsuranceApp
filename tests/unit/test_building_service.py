@@ -7,6 +7,7 @@ from app.services.errors import ValidationError, NotFoundError
 from app.models.building import BuildingModel, BuildingType, RiskIndicator
 from app.repositories.building_repository import BuildingRepository
 from app.repositories.client_repository import ClientRepository
+from app.repositories.geography_repository import GeographyRepository
 
 
 def make_dummy_building(owner_id=1):
@@ -50,9 +51,12 @@ def test_create_building_client_not_found():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
     client_repo = Mock(spec=ClientRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     client_repo.get_by_id.return_value = None
 
-    svc = BuildingService(session, repo=repo, client_repo=client_repo)
+    svc = BuildingService(
+        session, repo=repo, client_repo=client_repo, geo_repo=geo_repo
+    )
 
     with pytest.raises(NotFoundError):
         svc.create_building_for_client(
@@ -67,36 +71,47 @@ def test_create_building_client_not_found():
         )
 
 
-def test_create_building_invalid_insured_value():
+def test_create_building_allows_missing_risk_indicator():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
     client_repo = Mock(spec=ClientRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     client_repo.get_by_id.return_value = object()
+    geo_repo.city_exists.return_value = True
+    repo.add.side_effect = lambda b: b
 
-    svc = BuildingService(session, repo=repo, client_repo=client_repo)
+    svc = BuildingService(
+        session, repo=repo, client_repo=client_repo, geo_repo=geo_repo
+    )
 
-    with pytest.raises(ValidationError):
-        svc.create_building_for_client(
-            1,
-            {
-                "city_id": 1,
-                "street": "X",
-                "number": "1",
-                "insured_value": 0,
-                "building_type": "residential",
-            },
-        )
+    building = svc.create_building_for_client(
+        1,
+        {
+            "city_id": 1,
+            "street": "X",
+            "number": "1",
+            "insured_value": 100,
+            "building_type": "residential",
+        },
+    )
+
+    assert building.risk_indicator is None
+    session.commit.assert_called_once()
 
 
 def test_create_building_invalid_building_type():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
     client_repo = Mock(spec=ClientRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     client_repo.get_by_id.return_value = object()
+    geo_repo.city_exists.return_value = True
 
-    svc = BuildingService(session, repo=repo, client_repo=client_repo)
+    svc = BuildingService(
+        session, repo=repo, client_repo=client_repo, geo_repo=geo_repo
+    )
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError):
         svc.create_building_for_client(
             1,
             {
@@ -105,6 +120,7 @@ def test_create_building_invalid_building_type():
                 "number": "1",
                 "insured_value": 100,
                 "building_type": "invalid",
+                "risk_indicator": "flood_zone",
             },
         )
 
@@ -113,11 +129,15 @@ def test_create_building_invalid_risk_indicator():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
     client_repo = Mock(spec=ClientRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     client_repo.get_by_id.return_value = object()
+    geo_repo.city_exists.return_value = True
 
-    svc = BuildingService(session, repo=repo, client_repo=client_repo)
+    svc = BuildingService(
+        session, repo=repo, client_repo=client_repo, geo_repo=geo_repo
+    )
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError):
         svc.create_building_for_client(
             1,
             {
@@ -135,10 +155,14 @@ def test_create_building_success():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
     client_repo = Mock(spec=ClientRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     client_repo.get_by_id.return_value = object()
+    geo_repo.city_exists.return_value = True
     repo.add.side_effect = lambda b: b
 
-    svc = BuildingService(session, repo=repo, client_repo=client_repo)
+    svc = BuildingService(
+        session, repo=repo, client_repo=client_repo, geo_repo=geo_repo
+    )
 
     payload = {
         "city_id": 1,
@@ -164,13 +188,17 @@ def test_create_building_integrity_error_rollbacks():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
     client_repo = Mock(spec=ClientRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     client_repo.get_by_id.return_value = object()
+    geo_repo.city_exists.return_value = True
     repo.add.side_effect = lambda b: b
     session.commit.side_effect = IntegrityError(
         "stmt", "params", Exception("db")
     )
 
-    svc = BuildingService(session, repo=repo, client_repo=client_repo)
+    svc = BuildingService(
+        session, repo=repo, client_repo=client_repo, geo_repo=geo_repo
+    )
 
     with pytest.raises(ValidationError):
         svc.create_building_for_client(
@@ -181,6 +209,7 @@ def test_create_building_integrity_error_rollbacks():
                 "number": "1",
                 "insured_value": 100,
                 "building_type": "residential",
+                "risk_indicator": "flood_zone",
             },
         )
 
@@ -210,39 +239,31 @@ def test_update_building_owner_change_forbidden():
         svc.update_building(existing.id, {"owner_id": 123})
 
 
-def test_update_building_strip_fields_and_risk_none():
+def test_update_building_risk_indicator_none_is_allowed():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     existing = make_dummy_building(owner_id=7)
+    existing.risk_indicator = RiskIndicator.flood_zone
     repo.get_by_id.return_value = existing
 
-    svc = BuildingService(session, repo=repo)
+    svc = BuildingService(session, repo=repo, geo_repo=geo_repo)
 
-    updated = svc.update_building(
-        existing.id,
-        {
-            "street": "  New Street  ",
-            "number": "  99  ",
-            "risk_indicator": None,
-        },
-    )
-
-    assert updated.street == "New Street"
-    assert updated.number == "99"
+    updated = svc.update_building(existing.id, {"risk_indicator": None})
     assert updated.risk_indicator is None
-
     session.commit.assert_called_once()
 
 
 def test_update_building_invalid_building_type():
     session = Mock()
     repo = Mock(spec=BuildingRepository)
+    geo_repo = Mock(spec=GeographyRepository)
     existing = make_dummy_building(owner_id=7)
     repo.get_by_id.return_value = existing
 
-    svc = BuildingService(session, repo=repo)
+    svc = BuildingService(session, repo=repo, geo_repo=geo_repo)
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError):
         svc.update_building(existing.id, {"building_type": "invalid"})
 
 

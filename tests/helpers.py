@@ -60,6 +60,7 @@ def building_payload(
     number="10A",
     building_type="residential",
     insured_value="100000",
+    risk_indicator="flood_zone",
 ):
     return {
         "city_id": city_id,
@@ -67,6 +68,7 @@ def building_payload(
         "number": number,
         "building_type": building_type,
         "insured_value": insured_value,
+        "risk_indicator": risk_indicator,
     }
 
 

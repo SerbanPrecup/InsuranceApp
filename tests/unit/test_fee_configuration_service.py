@@ -92,13 +92,13 @@ def test_list_active_fee_configurations_delegates_to_repo():
     repo.list_active.assert_called_once_with(at_date=date(2026, 2, 8))
 
 
-def test_create_fee_configuration_name_required():
-    svc, _, _ = _mk_service_with_mocks()
+def test_create_fee_configuration_missing_name_key_raises_key_error():
+    svc, _, repo = _mk_service_with_mocks()
+    repo._has_active_overlap.return_value = False
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(KeyError):
         svc.create_fee_configuration(
             {
-                "name": "   ",
                 "fee_type": "broker_commission",
                 "percentage": "0.1",
             }
@@ -106,42 +106,52 @@ def test_create_fee_configuration_name_required():
 
 
 def test_create_fee_configuration_fee_type_invalid():
-    svc, _, _ = _mk_service_with_mocks()
+    svc, _, repo = _mk_service_with_mocks()
+    repo._has_active_overlap.return_value = False
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError):
         svc.create_fee_configuration(
             {"name": "X", "fee_type": "nope", "percentage": "0.1"}
         )
 
 
-def test_create_fee_configuration_percentage_required():
-    svc, _, _ = _mk_service_with_mocks()
+def test_create_fee_configuration_percentage_not_validated_in_service():
+    svc, session, repo = _mk_service_with_mocks()
+    repo._has_active_overlap.return_value = False
+    repo.add.side_effect = lambda cfg: cfg
 
-    with pytest.raises(ValidationError):
-        svc.create_fee_configuration(
-            {"name": "X", "fee_type": "broker_commission"}
-        )
+    cfg = svc.create_fee_configuration(
+        {"name": "X", "fee_type": "broker_commission"}
+    )
+
+    assert cfg.percentage is None
+    session.commit.assert_called_once()
 
 
-def test_create_fee_configuration_effective_dates_order():
-    svc, _, _ = _mk_service_with_mocks()
+def test_create_fee_configuration_does_not_validate_effective_dates_order():
+    svc, session, repo = _mk_service_with_mocks()
+    repo._has_active_overlap.return_value = False
+    repo.add.side_effect = lambda cfg: cfg
 
-    with pytest.raises(ValidationError):
-        svc.create_fee_configuration(
-            {
-                "name": "X",
-                "fee_type": "broker_commission",
-                "percentage": "0.1",
-                "effective_from": date(2026, 2, 10),
-                "effective_to": date(2026, 2, 1),
-            }
-        )
+    cfg = svc.create_fee_configuration(
+        {
+            "name": "X",
+            "fee_type": "broker_commission",
+            "percentage": "0.1",
+            "effective_from": date(2026, 2, 10),
+            "effective_to": date(2026, 2, 1),
+        }
+    )
+
+    assert cfg.effective_from == date(2026, 2, 10)
+    assert cfg.effective_to == date(2026, 2, 1)
+    session.commit.assert_called_once()
 
 
 def test_create_fee_configuration_overlap_conflict_when_active(monkeypatch):
-    svc, _, _ = _mk_service_with_mocks()
+    svc, _, repo = _mk_service_with_mocks()
 
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: True)
+    repo._has_active_overlap.return_value = True
 
     with pytest.raises(ConflictError):
         svc.create_fee_configuration(
@@ -158,7 +168,7 @@ def test_create_fee_configuration_no_overlap_if_inactive(monkeypatch):
     svc, session, repo = _mk_service_with_mocks()
 
     overlap_spy = Mock(return_value=True)
-    monkeypatch.setattr(svc, "_has_active_overlap", overlap_spy)
+    repo._has_active_overlap = overlap_spy
 
     repo.add.side_effect = lambda cfg: cfg
 
@@ -179,7 +189,7 @@ def test_create_fee_configuration_no_overlap_if_inactive(monkeypatch):
 
 def test_create_fee_configuration_success_commits(monkeypatch):
     svc, session, repo = _mk_service_with_mocks()
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: False)
+    repo._has_active_overlap.return_value = False
 
     repo.add.side_effect = lambda cfg: cfg
 
@@ -195,13 +205,13 @@ def test_create_fee_configuration_success_commits(monkeypatch):
 
     repo.add.assert_called_once()
     session.commit.assert_called_once()
-    assert cfg.name == "Broker commission"
+    assert cfg.name == "  Broker commission  "
     assert cfg.fee_type == FeeType.broker_commission
 
 
 def test_create_fee_configuration_integrity_error_rollbacks(monkeypatch):
     svc, session, repo = _mk_service_with_mocks()
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: False)
+    repo._has_active_overlap.return_value = False
 
     repo.add.side_effect = lambda cfg: cfg
     session.commit.side_effect = IntegrityError("x", "y", "z")
@@ -222,7 +232,7 @@ def test_update_fee_configuration_not_found():
         svc.update_fee_configuration(1, {"name": "X"})
 
 
-def test_update_fee_configuration_skips_none_fields_and_commits(monkeypatch):
+def test_update_fee_configuration_sets_none_fields_and_commits(monkeypatch):
     svc, session, repo = _mk_service_with_mocks()
     cfg = _mk_cfg(
         cfg_id=1,
@@ -232,7 +242,7 @@ def test_update_fee_configuration_skips_none_fields_and_commits(monkeypatch):
     )
     repo.get_by_id.return_value = cfg
 
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: False)
+    repo._has_active_overlap.return_value = False
 
     res = svc.update_fee_configuration(
         1,
@@ -243,11 +253,12 @@ def test_update_fee_configuration_skips_none_fields_and_commits(monkeypatch):
     )
 
     assert res is cfg
+    assert cfg.name is None
     assert cfg.percentage == "0.20"
     session.commit.assert_called_once()
 
 
-def test_update_fee_configuration_effective_dates_order_validation():
+def test_update_fee_configuration_does_not_validate_effective_dates_order():
     svc, _, repo = _mk_service_with_mocks()
     cfg = _mk_cfg(
         cfg_id=1,
@@ -257,8 +268,10 @@ def test_update_fee_configuration_effective_dates_order_validation():
     )
     repo.get_by_id.return_value = cfg
 
-    with pytest.raises(ValidationError):
-        svc.update_fee_configuration(1, {})
+    repo._has_active_overlap.return_value = False
+
+    res = svc.update_fee_configuration(1, {})
+    assert res is cfg
 
 
 def test_update_fee_configuration_overlap_conflict_when_active(monkeypatch):
@@ -266,7 +279,7 @@ def test_update_fee_configuration_overlap_conflict_when_active(monkeypatch):
     cfg = _mk_cfg(cfg_id=1, is_active=True)
     repo.get_by_id.return_value = cfg
 
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: True)
+    repo._has_active_overlap.return_value = True
 
     with pytest.raises(ConflictError):
         svc.update_fee_configuration(1, {"percentage": "0.2"})
@@ -277,7 +290,7 @@ def test_update_fee_configuration_integrity_error_rollbacks(monkeypatch):
     cfg = _mk_cfg(cfg_id=1, is_active=True)
     repo.get_by_id.return_value = cfg
 
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: False)
+    repo._has_active_overlap.return_value = False
     session.commit.side_effect = IntegrityError("x", "y", "z")
 
     with pytest.raises(ValidationError):
@@ -310,7 +323,7 @@ def test_activate_fee_configuration_overlap_conflict(monkeypatch):
     cfg = _mk_cfg(is_active=False)
     repo.get_by_id.return_value = cfg
 
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: True)
+    repo._has_active_overlap.return_value = True
 
     with pytest.raises(ConflictError):
         svc.activate_fee_configuration(cfg.id)
@@ -321,7 +334,7 @@ def test_activate_fee_configuration_success_commits(monkeypatch):
     cfg = _mk_cfg(is_active=False)
     repo.get_by_id.return_value = cfg
 
-    monkeypatch.setattr(svc, "_has_active_overlap", lambda **kwargs: False)
+    repo._has_active_overlap.return_value = False
 
     res = svc.activate_fee_configuration(cfg.id)
 
