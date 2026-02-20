@@ -286,6 +286,40 @@ class PolicyService:
             )
             return policy
 
+    def expire_policies(self, *, as_of: date) -> int:
+        policies = (
+            self.session.query(PolicyModel)
+            .filter(PolicyModel.status == PolicyStatus.active)
+            .filter(PolicyModel.end_date < as_of)
+            .all()
+        )
+
+        if not policies:
+            return 0
+
+        for policy in policies:
+            policy.status = PolicyStatus.expired
+
+        try:
+            self.session.commit()
+        except IntegrityError as exc:
+            self.session.rollback()
+            logger.exception(
+                "IntegrityError while expiring policies as_of=%s count=%s",
+                as_of,
+                len(policies),
+            )
+            raise ValidationError(
+                "Policies could not be expired due to invalid or conflicting data."
+            ) from exc
+
+        logger.info(
+            "Expired policies as_of=%s count=%s",
+            as_of,
+            len(policies),
+        )
+        return len(policies)
+
     def _generate_policy_number(self) -> str:
         return f"POL-{uuid4().hex[:12].upper()}"
 

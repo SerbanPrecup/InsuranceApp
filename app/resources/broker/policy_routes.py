@@ -9,6 +9,9 @@ from app.schemas.policy_schemas import (
     PolicyCreateSchema,
     PolicyCancelSchema,
 )
+from app.services.policy_expiration_sync_service import (
+    PolicyExpirationSyncService,
+)
 from app.services.policy_service import PolicyService
 
 blp = Blueprint(
@@ -23,6 +26,8 @@ blp = Blueprint(
 class PoliciesCollection(MethodView):
     @blp.response(200, PlainPolicySchema(many=True))
     def get(self):
+        PolicyExpirationSyncService(db.session).ensure_daily_expiration()
+
         client_id = request.args.get("clientId", type=int)
         broker_id = request.args.get("brokerId", type=int)
         status = request.args.get("status", type=str)

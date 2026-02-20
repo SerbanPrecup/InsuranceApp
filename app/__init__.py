@@ -6,6 +6,7 @@ from .config import Config
 from .extensions import db, migrate
 from .utils.errors import register_error_handlers
 from .utils.logging import configure_logging
+from .services.policy_expiration_sync_service import PolicyExpirationSyncService
 
 
 def create_app(test_config: dict | None = None):
@@ -58,4 +59,13 @@ def create_app(test_config: dict | None = None):
     api.register_blueprint(admin_report_blp)
 
     register_error_handlers(app)
+
+    with app.app_context():
+        try:
+            PolicyExpirationSyncService(db.session).ensure_daily_expiration()
+        except Exception:
+            app.logger.exception(
+                "Policy expiration sync failed during app startup."
+            )
+
     return app

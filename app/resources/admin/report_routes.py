@@ -6,6 +6,9 @@ from flask_smorest import Blueprint
 from app import db
 from app.schemas.report_schemas import ReportQuerySchema, ReportRowSchema
 from app.services.report_service import ReportService
+from app.services.policy_expiration_sync_service import (
+    PolicyExpirationSyncService,
+)
 from app.repositories.report_repository import ReportGroupBy
 
 blp = Blueprint(
@@ -21,6 +24,8 @@ class PoliciesReportByCountry(MethodView):
     @blp.arguments(ReportQuerySchema, location="query")
     @blp.response(200, ReportRowSchema(many=True))
     def get(self, args):
+        PolicyExpirationSyncService(db.session).ensure_daily_expiration()
+
         service = ReportService(db.session)
 
         rows = service.policy_report(
@@ -39,6 +44,8 @@ class PoliciesReportByCounty(MethodView):
     @blp.arguments(ReportQuerySchema, location="query")
     @blp.response(200, ReportRowSchema(many=True))
     def get(self, args):
+        PolicyExpirationSyncService(db.session).ensure_daily_expiration()
+
         service = ReportService(db.session)
 
         rows = service.policy_report(
@@ -57,6 +64,8 @@ class PoliciesReportByCity(MethodView):
     @blp.arguments(ReportQuerySchema, location="query")
     @blp.response(200, ReportRowSchema(many=True))
     def get(self, args):
+        PolicyExpirationSyncService(db.session).ensure_daily_expiration()
+
         service = ReportService(db.session)
 
         rows = service.policy_report(
@@ -75,6 +84,8 @@ class PoliciesReportByBroker(MethodView):
     @blp.arguments(ReportQuerySchema, location="query")
     @blp.response(200, ReportRowSchema(many=True))
     def get(self, args):
+        PolicyExpirationSyncService(db.session).ensure_daily_expiration()
+
         service = ReportService(db.session)
 
         rows = service.policy_report(

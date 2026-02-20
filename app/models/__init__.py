@@ -9,6 +9,7 @@ from app.models.risk_factor_configuration import (
     RiskFactorConfigurationModel,
     RiskFactorLevel,
 )
+from app.models.app_state import AppStateModel
 
 
 __all__ = [
@@ -29,4 +30,5 @@ __all__ = [
     "FeeType",
     "RiskFactorConfigurationModel",
     "RiskFactorLevel",
+    "AppStateModel",
 ]

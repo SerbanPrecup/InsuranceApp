@@ -54,7 +54,7 @@ New functionality added:
 
 * Create draft policies
 * Automatic premium calculation
-* Activate and cancel policies
+* Automatic daily transition from Active to Expired
 * Policy status lifecycle: Draft → Active → Cancelled
 * List and view policies with filters
 
@@ -269,6 +269,7 @@ pytest --cov=app
 * Validation is enforced at schema and service level
 * Errors return clear, consistent messages
 * Logging covers key domain events
+* Daily policy expiration sync runs at startup and before list/report reads
 
 ---
 
@@ -285,3 +286,4 @@ pytest --cov=app
 ## Notes
 
 This project is designed as a learning-focused but production-style backend, emphasizing clarity, correctness, and extensibility.
+

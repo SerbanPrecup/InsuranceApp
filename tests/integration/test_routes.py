@@ -1,6 +1,8 @@
 import uuid
 from datetime import date, timedelta
 
+from app.models import AppStateModel, PolicyModel, PolicyStatus
+
 from tests.helpers import (
     broker_payload,
     building_payload,
@@ -457,3 +459,97 @@ def test_policies_routes_create_list_get_activate_cancel(client, db_session):
     assert rv_cancel.get_json()["status"] == "cancelled"
     assert rv_cancel.get_json()["cancelled_at"] is not None
     assert rv_cancel.get_json()["cancellation_reason"] is not None
+
+
+def test_policy_list_triggers_daily_expiration_sync(client, db_session):
+    _, _, city = seed_minimal_geo(db_session)
+    db_session.commit()
+
+    rv_broker = client.post(
+        "/api/admin/brokers",
+        json=broker_payload(
+            broker_code=_uid("BRK"),
+            name="Expiry Broker",
+            email=f"exp-broker-{_uid('mail')}@example.test",
+            phone="+40700000011",
+            commission_percentage=0.01,
+        ),
+    )
+    assert rv_broker.status_code == 201, rv_broker.get_json()
+    broker_id = rv_broker.get_json()["id"]
+
+    code = _uid("CUR")[:10]
+    rv_cur = client.post(
+        "/api/admin/currencies",
+        json=currency_payload(
+            code=code,
+            name="Expiry Currency",
+            exchange_rate_to_base="4.95",
+            is_active=True,
+        ),
+    )
+    assert rv_cur.status_code == 201, rv_cur.get_json()
+    currency_id = rv_cur.get_json()["id"]
+
+    rv_client = client.post(
+        "/api/brokers/clients",
+        json=client_payload(
+            identifier=_uid("EXP-CL"),
+            name="Expiry Owner",
+            email=f"exp-owner-{_uid('mail')}@example.test",
+        ),
+    )
+    assert rv_client.status_code == 201, rv_client.get_json()
+    client_id = rv_client.get_json()["id"]
+
+    rv_build = client.post(
+        f"/api/brokers/clients/{client_id}/buildings",
+        json=building_payload(city.id, insured_value="150000"),
+    )
+    assert rv_build.status_code == 201, rv_build.get_json()
+    building_id = rv_build.get_json()["id"]
+
+    start_date = date.today() + timedelta(days=1)
+    end_date = start_date + timedelta(days=30)
+
+    rv_create = client.post(
+        "/api/brokers/policies",
+        json={
+            "client_id": client_id,
+            "building_id": building_id,
+            "broker_id": broker_id,
+            "currency_id": currency_id,
+            "base_premium": "100.00",
+            "start_date": str(start_date),
+            "end_date": str(end_date),
+        },
+    )
+    assert rv_create.status_code == 201, rv_create.get_json()
+    policy_id = rv_create.get_json()["id"]
+
+    rv_act = client.post(f"/api/brokers/policies/{policy_id}/activate")
+    assert rv_act.status_code == 200, rv_act.get_json()
+
+    policy = (
+        db_session.query(PolicyModel).filter(PolicyModel.id == policy_id).one()
+    )
+    policy.end_date = date.today() - timedelta(days=1)
+    policy.status = PolicyStatus.active
+
+    state = db_session.get(AppStateModel, "last_expire_run_date")
+    if state is None:
+        state = AppStateModel(
+            key="last_expire_run_date",
+            value=(date.today() - timedelta(days=1)).isoformat(),
+        )
+        db_session.add(state)
+    else:
+        state.value = (date.today() - timedelta(days=1)).isoformat()
+
+    db_session.commit()
+
+    rv_list = client.get("/api/brokers/policies?status=expired&page=1&pageSize=10")
+    assert rv_list.status_code == 200, rv_list.get_json()
+
+    items = rv_list.get_json()
+    assert any(p["id"] == policy_id for p in items)
