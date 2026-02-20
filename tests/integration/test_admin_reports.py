@@ -389,6 +389,115 @@ def test_admin_reports_by_city_with_filters(client, db_session):
     assert rv_outside.get_json() == []
 
 
+def test_admin_reports_by_city_filters_by_building_type(client, db_session):
+    _, _, city = seed_minimal_geo(db_session)
+    db_session.commit()
+
+    rv_broker = client.post(
+        "/api/admin/brokers",
+        json=broker_payload(
+            broker_code="REP-BT-BRK-01",
+            name="Report Building Type Broker",
+            email="report.btype.broker@test.com",
+            phone="+40700000319",
+            commission_percentage=0.01,
+        ),
+    )
+    assert rv_broker.status_code == 201, rv_broker.get_json()
+    broker_id = rv_broker.get_json()["id"]
+
+    rv_cur = client.post(
+        "/api/admin/currencies",
+        json=currency_payload(
+            code="BTYPEEUR",
+            name="Building Type Eur",
+            exchange_rate_to_base="5.00",
+            is_active=True,
+        ),
+    )
+    assert rv_cur.status_code == 201, rv_cur.get_json()
+    currency_id = rv_cur.get_json()["id"]
+
+    start_date = date.today() + timedelta(days=1)
+    end_date = start_date + timedelta(days=30)
+
+    def _create_client_building_policy(
+        *, identifier: str, email: str, building_type: str, base_premium: str
+    ):
+        rv_client = client.post(
+            "/api/brokers/clients",
+            json=client_payload(identifier=identifier, email=email),
+        )
+        assert rv_client.status_code == 201, rv_client.get_json()
+        client_id = rv_client.get_json()["id"]
+
+        rv_build = client.post(
+            f"/api/brokers/clients/{client_id}/buildings",
+            json=building_payload(
+                city.id,
+                building_type=building_type,
+                insured_value="100000",
+            ),
+        )
+        assert rv_build.status_code == 201, rv_build.get_json()
+        building_id = rv_build.get_json()["id"]
+
+        rv_policy = client.post(
+            "/api/brokers/policies",
+            json={
+                "client_id": client_id,
+                "building_id": building_id,
+                "broker_id": broker_id,
+                "currency_id": currency_id,
+                "base_premium": base_premium,
+                "start_date": str(start_date),
+                "end_date": str(end_date),
+            },
+        )
+        assert rv_policy.status_code == 201, rv_policy.get_json()
+        policy_id = rv_policy.get_json()["id"]
+
+        rv_activate = client.post(f"/api/brokers/policies/{policy_id}/activate")
+        assert rv_activate.status_code == 200, rv_activate.get_json()
+
+    _create_client_building_policy(
+        identifier="REP-BT-CL-01",
+        email="rep.bt.cl1@test.broker",
+        building_type="residential",
+        base_premium="100.00",
+    )
+    _create_client_building_policy(
+        identifier="REP-BT-CL-02",
+        email="rep.bt.cl2@test.broker",
+        building_type="office",
+        base_premium="150.00",
+    )
+
+    rv_report_residential = client.get(
+        f"/api/admin/reports/policies/by-city?from={start_date}&to={end_date}"
+        "&status=active&buildingType=residential"
+    )
+    assert rv_report_residential.status_code == 200, rv_report_residential.get_json()
+
+    rows_residential = rv_report_residential.get_json()
+    row_residential = _find_row(
+        rows_residential, group_name=city.name, currency="BTYPEEUR"
+    )
+    assert row_residential is not None
+    assert row_residential["policy_count"] == 1
+
+    rv_report_office = client.get(
+        f"/api/admin/reports/policies/by-city?from={start_date}&to={end_date}"
+        "&status=active&buildingType=office"
+    )
+    assert rv_report_office.status_code == 200, rv_report_office.get_json()
+
+    rows_office = rv_report_office.get_json()
+    row_office = _find_row(rows_office, group_name=city.name, currency="BTYPEEUR")
+    assert row_office is not None
+    assert row_office["policy_count"] == 1
+
+
 def _find_row(rows, *, group_key=None, group_name=None, currency: str):
     return next(
         (
