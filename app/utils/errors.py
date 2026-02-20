@@ -1,9 +1,23 @@
 from flask import jsonify
+from webargs import ValidationError as WebargsValidationError
+from werkzeug.exceptions import UnprocessableEntity
 
 from app.services.errors import ConflictError, NotFoundError, ValidationError
 
 
 def register_error_handlers(app):
+    @app.errorhandler(WebargsValidationError)
+    def handle_request_validation_error(e):
+        return jsonify({"errors": e.messages}), 400
+
+    @app.errorhandler(UnprocessableEntity)
+    def handle_unprocessable_entity(e):
+        payload = getattr(e, "data", None) or {}
+        messages = payload.get("messages")
+        if isinstance(messages, dict):
+            return jsonify({"errors": messages}), 400
+        return jsonify({"message": "Validation failed"}), 400
+
     @app.errorhandler(ValidationError)
     def handle_validation_error(e):
         if hasattr(e, "errors") and e.errors:

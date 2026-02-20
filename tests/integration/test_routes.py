@@ -126,7 +126,7 @@ def test_clients_routes_invalid_email_validation(client, db_session):
             email="not-an-email",
         ),
     )
-    assert rv.status_code == 422
+    assert rv.status_code == 400
 
 
 def test_buildings_routes_negative_insured_value_validation(
@@ -150,7 +150,7 @@ def test_buildings_routes_negative_insured_value_validation(
         f"/api/brokers/clients/{client_id}/buildings",
         json=building_payload(city.id, insured_value=-1),
     )
-    assert rv_build.status_code == 422
+    assert rv_build.status_code == 400
 
 
 def test_routes_error_handlers(client, db_session):
