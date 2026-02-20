@@ -66,5 +66,5 @@ class PolicyCancelSchema(Schema):
     @pre_load
     def normalize_reason(self, data, **kwargs):
         if "reason" in data and isinstance(data["reason"], str):
-            data["reason"] = " ".join(data["reason"].strip())
+            data["reason"] = " ".join(data["reason"].strip().split())
         return data
