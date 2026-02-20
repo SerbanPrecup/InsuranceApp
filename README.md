@@ -2,7 +2,7 @@
 
 Backend service for a Romanian insurance company that manages building insurance policies. The project is developed incrementally, following an API-first approach and clean architecture principles.
 
-This README reflects the functionality implemented up to **Sprint 2**.
+This README reflects the functionality implemented up to **Sprint 3**.
 
 ---
 
@@ -19,7 +19,7 @@ The system serves two main user groups:
 
 * Manage metadata (currencies, fees, risk factors)
 * Manage brokers (activate/deactivate)
-* Access aggregated reports (future sprint)
+* Access aggregated reports
 
 The backend exposes a REST API designed to be easy to extend, test, and maintain.
 
@@ -27,7 +27,7 @@ The backend exposes a REST API designed to be easy to extend, test, and maintain
 
 ## Scope by Sprint
 
-### Sprint 1 – Core Domain
+### Sprint 1 - Core Domain
 
 Implemented:
 
@@ -46,7 +46,7 @@ Out of scope:
 
 ---
 
-### Sprint 2 – Policies, Brokers & Metadata
+### Sprint 2 - Policies, Brokers & Metadata
 
 New functionality added:
 
@@ -54,8 +54,9 @@ New functionality added:
 
 * Create draft policies
 * Automatic premium calculation
+* Activate and cancel policies
 * Automatic daily transition from Active to Expired
-* Policy status lifecycle: Draft → Active → Cancelled
+* Policy status lifecycle: Draft -> Active -> Cancelled -> Expired (automatic by date)
 * List and view policies with filters
 
 **Brokers**
@@ -75,6 +76,33 @@ New functionality added:
 * Centralized policy calculation service
 * Percentage-based premium adjustments
 * Date-based activation rules
+
+---
+
+### Sprint 3 - Admin Reporting
+
+New functionality added:
+
+**Reports**
+
+* Aggregated policy reports by Country
+* Aggregated policy reports by County
+* Aggregated policy reports by City
+* Aggregated policy reports by Broker
+* All reports grouped by Currency as second key
+* Filters for status, currency, date range, and building type
+* Report row includes:
+  * Group key and name
+  * Policy count
+  * Total final premium
+  * Total final premium in base currency
+
+**Expiration sync integration**
+
+* Daily expiration sync runs once at app startup
+* Daily expiration sync runs before broker policy list endpoint
+* Daily expiration sync runs before admin report endpoints
+* Sync guard persisted in `app_state` to avoid multiple runs in the same day
 
 ---
 
@@ -160,7 +188,7 @@ flask db upgrade
 
 ---
 
-## Database (Optional – Docker)
+## Database (Optional - Docker)
 
 Start a local PostgreSQL instance:
 
@@ -196,21 +224,21 @@ http://localhost:5000
 
 ## API Endpoints (High-Level)
 
-### Broker – Clients
+### Broker - Clients
 
 * GET `/api/brokers/clients`
 * GET `/api/brokers/clients/{id}`
 * POST `/api/brokers/clients`
 * PUT `/api/brokers/clients/{id}`
 
-### Broker – Buildings
+### Broker - Buildings
 
 * GET `/api/brokers/clients/{clientId}/buildings`
 * GET `/api/brokers/buildings/{id}`
 * POST `/api/brokers/clients/{clientId}/buildings`
 * PUT `/api/brokers/buildings/{id}`
 
-### Broker – Policies
+### Broker - Policies
 
 * GET `/api/brokers/policies`
 * GET `/api/brokers/policies/{id}`
@@ -218,19 +246,26 @@ http://localhost:5000
 * POST `/api/brokers/policies/{id}/activate`
 * POST `/api/brokers/policies/{id}/cancel`
 
-### Admin – Metadata
+### Admin - Metadata
 
 * GET / POST / PUT `/api/admin/currencies`
 * GET / POST / PUT `/api/admin/fees`
 * GET / POST / PUT `/api/admin/risk-factors`
 
-### Admin – Brokers
+### Admin - Brokers
 
 * GET `/api/admin/brokers`
 * POST `/api/admin/brokers`
 * PUT `/api/admin/brokers/{id}`
 * POST `/api/admin/brokers/{id}/activate`
 * POST `/api/admin/brokers/{id}/deactivate`
+
+### Admin - Reports (Sprint 3)
+
+* GET `/api/admin/reports/policies/by-country?from=&to=&status=&currency=&buildingType=`
+* GET `/api/admin/reports/policies/by-county?from=&to=&status=&currency=&buildingType=`
+* GET `/api/admin/reports/policies/by-city?from=&to=&status=&currency=&buildingType=`
+* GET `/api/admin/reports/policies/by-broker?from=&to=&status=&currency=&buildingType=`
 
 ---
 
@@ -260,6 +295,7 @@ pytest --cov=app
 * Unit tests validate business logic and services
 * Integration tests validate API flows and persistence
 * Tests use an isolated test database (SQLite or test PostgreSQL)
+* Includes report integration tests and expiration-sync tests
 
 ---
 
@@ -269,21 +305,3 @@ pytest --cov=app
 * Validation is enforced at schema and service level
 * Errors return clear, consistent messages
 * Logging covers key domain events
-* Daily policy expiration sync runs at startup and before list/report reads
-
----
-
-## Roadmap (Next Sprints)
-
-* Admin reporting endpoints
-* Aggregated policy statistics
-* Authentication & authorization
-* Currency conversion in reports
-* Exportable reports
-
----
-
-## Notes
-
-This project is designed as a learning-focused but production-style backend, emphasizing clarity, correctness, and extensibility.
-
