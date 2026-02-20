@@ -136,7 +136,9 @@ class BuildingService:
         )
         raise ValidationError("Building owner cannot be changed.")
 
-    def _apply_update_fields(self, building: BuildingModel, data: dict) -> None:
+    def _apply_update_fields(
+        self, building: BuildingModel, data: dict
+    ) -> None:
         if "city_id" in data:
             city_id = data["city_id"]
             if not self.geo_repo.city_exists(city_id):

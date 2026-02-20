@@ -6,7 +6,9 @@ from .config import Config
 from .extensions import db, migrate
 from .utils.errors import register_error_handlers
 from .utils.logging import configure_logging
-from .services.policy_expiration_sync_service import PolicyExpirationSyncService
+from .services.policy_expiration_sync_service import (
+    PolicyExpirationSyncService,
+)
 
 
 def create_app(test_config: dict | None = None):

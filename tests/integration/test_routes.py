@@ -548,7 +548,9 @@ def test_policy_list_triggers_daily_expiration_sync(client, db_session):
 
     db_session.commit()
 
-    rv_list = client.get("/api/brokers/policies?status=expired&page=1&pageSize=10")
+    rv_list = client.get(
+        "/api/brokers/policies?status=expired&page=1&pageSize=10"
+    )
     assert rv_list.status_code == 200, rv_list.get_json()
 
     items = rv_list.get_json()

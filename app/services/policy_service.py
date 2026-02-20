@@ -310,7 +310,8 @@ class PolicyService:
                 len(policies),
             )
             raise ValidationError(
-                "Policies could not be expired due to invalid or conflicting data."
+                "Policies could not be expired due to invalid or "
+                "conflicting data."
             ) from exc
 
         logger.info(

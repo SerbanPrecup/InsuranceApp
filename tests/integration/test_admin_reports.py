@@ -457,7 +457,9 @@ def test_admin_reports_by_city_filters_by_building_type(client, db_session):
         assert rv_policy.status_code == 201, rv_policy.get_json()
         policy_id = rv_policy.get_json()["id"]
 
-        rv_activate = client.post(f"/api/brokers/policies/{policy_id}/activate")
+        rv_activate = client.post(
+            f"/api/brokers/policies/{policy_id}/activate"
+        )
         assert rv_activate.status_code == 200, rv_activate.get_json()
 
     _create_client_building_policy(
@@ -477,7 +479,9 @@ def test_admin_reports_by_city_filters_by_building_type(client, db_session):
         f"/api/admin/reports/policies/by-city?from={start_date}&to={end_date}"
         "&status=active&buildingType=residential"
     )
-    assert rv_report_residential.status_code == 200, rv_report_residential.get_json()
+    assert (
+        rv_report_residential.status_code == 200
+    ), rv_report_residential.get_json()
 
     rows_residential = rv_report_residential.get_json()
     row_residential = _find_row(
@@ -493,7 +497,9 @@ def test_admin_reports_by_city_filters_by_building_type(client, db_session):
     assert rv_report_office.status_code == 200, rv_report_office.get_json()
 
     rows_office = rv_report_office.get_json()
-    row_office = _find_row(rows_office, group_name=city.name, currency="BTYPEEUR")
+    row_office = _find_row(
+        rows_office, group_name=city.name, currency="BTYPEEUR"
+    )
     assert row_office is not None
     assert row_office["policy_count"] == 1
 
@@ -928,7 +934,8 @@ def test_admin_report_triggers_daily_expiration_sync(client, db_session):
     db_session.commit()
 
     rv_report = client.get(
-        f"/api/admin/reports/policies/by-city?from={start_date}&to={end_date}&status=expired"
+        "/api/admin/reports/policies/by-city?"
+        f"from={start_date}&to={end_date}&status=expired"
     )
     assert rv_report.status_code == 200, rv_report.get_json()
 
