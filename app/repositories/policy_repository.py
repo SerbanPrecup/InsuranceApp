@@ -49,10 +49,10 @@ class PolicyRepository:
             conditions.append(PolicyModel.status == status)
 
         if start_date is not None:
-            conditions.append(PolicyModel.end_date >= start_date)
+            conditions.append(PolicyModel.start_date >= start_date)
 
         if end_date is not None:
-            conditions.append(PolicyModel.start_date <= end_date)
+            conditions.append(PolicyModel.end_date <= end_date)
 
         stmt = select(PolicyModel)
 

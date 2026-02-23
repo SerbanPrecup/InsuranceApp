@@ -85,7 +85,7 @@ class ReportRepository:
                 ).label("total_final_premium_in_base_currency"),
             )
             .where(PolicyModel.start_date >= filters.date_from)
-            .where(PolicyModel.start_date <= filters.date_to)
+            .where(PolicyModel.end_date <= filters.date_to)
         )
 
         if filters.status is not None:
