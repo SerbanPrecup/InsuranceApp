@@ -47,5 +47,5 @@ class ReportRowSchema(Schema):
 
     total_final_premium = fields.Decimal(required=True, as_string=True)
     total_final_premium_in_base_currency = fields.Decimal(
-        required=True, as_string=True
+        required=True, as_string=True, places=4
     )
