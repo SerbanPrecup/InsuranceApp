@@ -4,13 +4,26 @@ from marshmallow import (
     fields,
     validate,
     validates_schema,
-    ValidationError,
     pre_load,
 )
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_nullable_str_field,
+)
+from app.schemas.validators import validate_date_range
 
 
 BUILDING_TYPES = ["residential", "office", "industrial"]
 STATUS = ["draft", "active", "expired", "cancelled"]
+
+REPORT_QUERY_NORMALIZATION_RULES = {
+    "status": (normalize_nullable_str_field, lambda v: v.strip().lower()),
+    "buildingType": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+    "currency": (normalize_nullable_str_field, lambda v: v.strip().upper()),
+}
 
 
 class ReportQuerySchema(Schema):
@@ -33,23 +46,13 @@ class ReportQuerySchema(Schema):
     @pre_load
     def normalize_string(self, data, **kwargs):
         data = data.copy()
-        for key in ("status", "buildingType"):
-            if key in data and isinstance(data[key], str):
-                val = data[key].strip().lower()
-                data[key] = val if val else None
-
-        if "currency" in data and isinstance(data["currency"], str):
-            val = data["currency"].strip().upper()
-            data["currency"] = val if val else None
-
-        return data
+        return apply_normalization_rules(
+            data, REPORT_QUERY_NORMALIZATION_RULES
+        )
 
     @validates_schema
     def validate_date_range(self, data, **kwargs):
-        df = data.get("date_from")
-        dt = data.get("date_to")
-        if df and dt and df > dt:
-            raise ValidationError("from must be <= to")
+        validate_date_range(data, "date_from", "date_to")
 
 
 class ReportRowSchema(Schema):

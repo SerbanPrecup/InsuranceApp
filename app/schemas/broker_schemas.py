@@ -1,22 +1,45 @@
 from marshmallow import Schema, fields, validate, pre_load
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_nullable_str_field,
+    normalize_str_field,
+)
 
 BROKER_STATUS = ["active", "inactive"]
 
+BROKER_CREATE_NORMALIZATION_RULES = {
+    "broker_code": (normalize_str_field, lambda v: v.strip().upper()),
+    "name": (
+        normalize_str_field,
+        lambda v: " ".join(v.strip().split()),
+    ),
+    "email": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+    "phone": (normalize_nullable_str_field, lambda v: v.strip()),
+    "status": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+}
 
-def _normalize_str_field(data, field_name, transform):
-    value = data.get(field_name)
-    if not isinstance(value, str):
-        return
-    data[field_name] = transform(value)
 
-
-def _normalize_nullable_str_field(data, field_name, transform):
-    value = data.get(field_name)
-    if not isinstance(value, str):
-        return
-
-    normalized = transform(value)
-    data[field_name] = normalized if normalized else None
+BROKER_UPDATE_NORMALIZATION_RULES = {
+    "name": (
+        normalize_str_field,
+        lambda v: " ".join(v.strip().split()),
+    ),
+    "email": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+    "phone": (normalize_nullable_str_field, lambda v: v.strip()),
+    "status": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+}
 
 
 class PlainBrokerSchema(Schema):
@@ -65,33 +88,9 @@ class BrokerCreateSchema(Schema):
 
     @pre_load
     def normalize_fields(self, data, **kwargs):
-        _normalize_str_field(
-            data,
-            "broker_code",
-            lambda value: value.strip().upper(),
+        return apply_normalization_rules(
+            data, BROKER_CREATE_NORMALIZATION_RULES
         )
-        _normalize_str_field(
-            data,
-            "name",
-            lambda value: " ".join(value.strip().split()),
-        )
-        _normalize_nullable_str_field(
-            data,
-            "email",
-            lambda value: value.strip().lower(),
-        )
-        _normalize_nullable_str_field(
-            data,
-            "phone",
-            lambda value: value.strip(),
-        )
-        _normalize_nullable_str_field(
-            data,
-            "status",
-            lambda value: value.strip().lower(),
-        )
-
-        return data
 
 
 class BrokerUpdateSchema(Schema):
@@ -118,25 +117,6 @@ class BrokerUpdateSchema(Schema):
 
     @pre_load
     def normalize_fields(self, data, **kwargs):
-        _normalize_str_field(
-            data,
-            "name",
-            lambda value: " ".join(value.strip().split()),
+        return apply_normalization_rules(
+            data, BROKER_UPDATE_NORMALIZATION_RULES
         )
-        _normalize_nullable_str_field(
-            data,
-            "email",
-            lambda value: value.strip().lower(),
-        )
-        _normalize_nullable_str_field(
-            data,
-            "phone",
-            lambda value: value.strip(),
-        )
-        _normalize_nullable_str_field(
-            data,
-            "status",
-            lambda value: value.strip().lower(),
-        )
-
-        return data

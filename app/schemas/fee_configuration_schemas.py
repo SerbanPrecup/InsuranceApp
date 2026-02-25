@@ -3,11 +3,20 @@ from marshmallow import (
     fields,
     validate,
     validates_schema,
-    ValidationError,
     pre_load,
 )
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_str_field,
+)
+from app.schemas.validators import validate_date_range
 
 FEE_TYPES = ["broker_commission", "risk_adjustment", "admin_fee"]
+
+FEE_CONFIGURATION_NORMALIZATION_RULES = {
+    "name": (normalize_str_field, lambda v: " ".join(v.strip().split())),
+    "fee_type": (normalize_str_field, lambda v: v.strip().lower()),
+}
 
 
 class PlainFeeConfigurationSchema(Schema):
@@ -48,24 +57,13 @@ class FeeConfigurationCreateSchema(Schema):
 
     @pre_load
     def normalize_fields(self, data, **kwargs):
-        if "name" in data and isinstance(data["name"], str):
-            data["name"] = " ".join(data["name"].strip().split())
-
-        if "fee_type" in data and isinstance(data["fee_type"], str):
-            data["fee_type"] = data["fee_type"].strip().lower()
-
-        return data
+        return apply_normalization_rules(
+            data, FEE_CONFIGURATION_NORMALIZATION_RULES
+        )
 
     @validates_schema
     def validate_period(self, data, **kwargs):
-        start = data.get("effective_from")
-        end = data.get("effective_to")
-
-        if start and end and start > end:
-            raise ValidationError(
-                "effective_from must be before or equal to effective_to",
-                field_name="effective_from",
-            )
+        validate_date_range(data, "effective_from", "effective_to")
 
 
 class FeeConfigurationUpdateSchema(Schema):
@@ -89,21 +87,10 @@ class FeeConfigurationUpdateSchema(Schema):
 
     @pre_load
     def normalize_fields(self, data, **kwargs):
-        if "name" in data and isinstance(data["name"], str):
-            data["name"] = " ".join(data["name"].strip().split())
-
-        if "fee_type" in data and isinstance(data["fee_type"], str):
-            data["fee_type"] = data["fee_type"].strip().lower()
-
-        return data
+        return apply_normalization_rules(
+            data, FEE_CONFIGURATION_NORMALIZATION_RULES
+        )
 
     @validates_schema
     def validate_period(self, data, **kwargs):
-        start = data.get("effective_from")
-        end = data.get("effective_to")
-
-        if start and end and start > end:
-            raise ValidationError(
-                "effective_from must be before or equal to effective_to",
-                field_name="effective_from",
-            )
+        validate_date_range(data, "effective_from", "effective_to")

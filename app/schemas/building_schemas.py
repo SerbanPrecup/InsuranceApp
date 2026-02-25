@@ -1,7 +1,25 @@
 from marshmallow import Schema, fields, validate, pre_load
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_str_field,
+    normalize_nullable_str_field,
+)
 
 BUILDING_TYPES = ["residential", "office", "industrial"]
 RISK_INDICATORS = ["flood_zone", "earthquake"]
+
+BUILDING_NORMALIZATION_RULES = {
+    "building_type": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+    "risk_indicator": (
+        normalize_nullable_str_field,
+        lambda v: v.strip().lower(),
+    ),
+    "street": (normalize_str_field, lambda v: v.strip()),
+    "number": (normalize_str_field, lambda v: v.strip()),
+}
 
 
 class PlainBuildingSchema(Schema):
@@ -60,17 +78,8 @@ class BuildingCreateSchema(Schema):
     )
 
     @pre_load
-    def normalize_strings(self, data, **kwargs):
-        for key in ("building_type", "risk_indicator"):
-            if key in data and isinstance(data[key], str):
-                val = data[key].strip().lower()
-                data[key] = val if val else None
-
-        for key in ("street", "number"):
-            if key in data and isinstance(data[key], str):
-                data[key] = data[key].strip()
-
-        return data
+    def normalize_fields(self, data, **kwargs):
+        return apply_normalization_rules(data, BUILDING_NORMALIZATION_RULES)
 
 
 class BuildingUpdateSchema(Schema):
@@ -111,13 +120,4 @@ class BuildingUpdateSchema(Schema):
 
     @pre_load
     def normalize_fields(self, data, **kwargs):
-        for key in ("building_type", "risk_indicator"):
-            if key in data and isinstance(data[key], str):
-                val = data[key].strip().lower()
-                data[key] = val if val else None
-
-        for key in ("street", "number"):
-            if key in data and isinstance(data[key], str):
-                data[key] = data[key].strip()
-
-        return data
+        return apply_normalization_rules(data, BUILDING_NORMALIZATION_RULES)

@@ -1,4 +1,14 @@
 from marshmallow import Schema, fields, validate, pre_load
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_str_field,
+)
+
+
+CURRENCY_NORMALIZATION_RULES = {
+    "code": (normalize_str_field, lambda v: v.strip().upper()),
+    "name": (normalize_str_field, lambda v: v.strip()),
+}
 
 
 class PlainCurrencySchema(Schema):
@@ -26,13 +36,7 @@ class CurrencyCreateSchema(Schema):
 
     @pre_load
     def normalize_currency(self, data, **kwargs):
-        if "code" in data and isinstance(data["code"], str):
-            data["code"] = data["code"].strip().upper()
-
-        if "name" in data and isinstance(data["name"], str):
-            data["name"] = data["name"].strip()
-
-        return data
+        return apply_normalization_rules(data, CURRENCY_NORMALIZATION_RULES)
 
 
 class CurrencyUpdateSchema(Schema):
@@ -47,10 +51,4 @@ class CurrencyUpdateSchema(Schema):
 
     @pre_load
     def normalize_currency(self, data, **kwargs):
-        if "code" in data and isinstance(data["code"], str):
-            data["code"] = data["code"].strip().upper()
-
-        if "name" in data and isinstance(data["name"], str):
-            data["name"] = data["name"].strip()
-
-        return data
+        return apply_normalization_rules(data, CURRENCY_NORMALIZATION_RULES)

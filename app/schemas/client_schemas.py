@@ -1,7 +1,28 @@
 from marshmallow import Schema, fields, validate, pre_load
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_nullable_str_field,
+    normalize_str_field,
+)
 
 
 CLIENT_TYPE = ["individual", "company"]
+
+CLIENT_CREATE_NORMALIZATION_RULES = {
+    "client_type": (normalize_str_field, lambda v: v.strip().lower()),
+    "name": (normalize_str_field, lambda v: v.strip()),
+    "identifier": (normalize_str_field, lambda v: v.strip()),
+    "email": (normalize_nullable_str_field, lambda v: v.strip().lower()),
+    "phone": (normalize_nullable_str_field, lambda v: v.strip()),
+    "address": (normalize_nullable_str_field, lambda v: v.strip()),
+}
+
+CLIENT_UPDATE_NORMALIZATION_RULES = {
+    "name": (normalize_str_field, lambda v: v.strip()),
+    "email": (normalize_nullable_str_field, lambda v: v.strip().lower()),
+    "phone": (normalize_nullable_str_field, lambda v: v.strip()),
+    "address": (normalize_nullable_str_field, lambda v: v.strip()),
+}
 
 
 class PlainClientSchema(Schema):
@@ -46,23 +67,10 @@ class ClientCreateSchema(Schema):
     )
 
     @pre_load
-    def normalize_create(self, data, **kwargs):
-        if "client_type" in data and isinstance(data["client_type"], str):
-            data["client_type"] = data["client_type"].strip().lower()
-
-        for key in ("name", "identifier"):
-            if key in data and isinstance(data[key], str):
-                data[key] = data[key].strip()
-
-        for key in ("email", "phone", "address"):
-            if key in data and isinstance(data[key], str):
-                val = data[key].strip()
-                data[key] = val if val else None
-
-        if isinstance(data.get("email"), str):
-            data["email"] = data["email"].lower()
-
-        return data
+    def normalize_fields(self, data, **kwargs):
+        return apply_normalization_rules(
+            data, CLIENT_CREATE_NORMALIZATION_RULES
+        )
 
 
 class ClientUpdateSchema(Schema):
@@ -82,16 +90,7 @@ class ClientUpdateSchema(Schema):
     )
 
     @pre_load
-    def normalize_update(self, data, **kwargs):
-        if "name" in data and isinstance(data["name"], str):
-            data["name"] = data["name"].strip()
-
-        for key in ("email", "phone", "address"):
-            if key in data and isinstance(data[key], str):
-                val = data[key].strip()
-                data[key] = val if val else None
-
-        if isinstance(data.get("email"), str):
-            data["email"] = data["email"].lower()
-
-        return data
+    def normalize_fields(self, data, **kwargs):
+        return apply_normalization_rules(
+            data, CLIENT_UPDATE_NORMALIZATION_RULES
+        )

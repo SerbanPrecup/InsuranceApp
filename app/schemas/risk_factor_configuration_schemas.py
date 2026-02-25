@@ -1,18 +1,15 @@
 from marshmallow import Schema, fields, validate, pre_load
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_str_field,
+)
 
 RISK_FACTOR_LEVEL = ["country", "county", "city", "building_type"]
 
-
-class RiskFactorNormalizeMixin:
-    @pre_load
-    def normalize_fields(self, data, **kwargs):
-        if "level" in data and isinstance(data["level"], str):
-            data["level"] = data["level"].strip().lower()
-
-        if "reference_id" in data and isinstance(data["reference_id"], str):
-            data["reference_id"] = data["reference_id"].strip()
-
-        return data
+RISK_FACTOR_NORMALIZATION_RULES = {
+    "level": (normalize_str_field, lambda v: v.strip().lower()),
+    "reference_id": (normalize_str_field, lambda v: v.strip()),
+}
 
 
 class PlainRiskFactorConfigurationSchema(Schema):
@@ -30,7 +27,7 @@ class PlainRiskFactorConfigurationSchema(Schema):
     is_active = fields.Bool(dump_only=True)
 
 
-class RiskFactorConfigurationCreateSchema(RiskFactorNormalizeMixin, Schema):
+class RiskFactorConfigurationCreateSchema(Schema):
     level = fields.Str(
         required=True, validate=validate.OneOf(RISK_FACTOR_LEVEL)
     )
@@ -48,8 +45,12 @@ class RiskFactorConfigurationCreateSchema(RiskFactorNormalizeMixin, Schema):
 
     is_active = fields.Bool(load_default=True)
 
+    @pre_load
+    def normalize_fields(self, data, **kwargs):
+        return apply_normalization_rules(data, RISK_FACTOR_NORMALIZATION_RULES)
 
-class RiskFactorConfigurationUpdateSchema(RiskFactorNormalizeMixin, Schema):
+
+class RiskFactorConfigurationUpdateSchema(Schema):
     level = fields.Str(
         required=False, validate=validate.OneOf(RISK_FACTOR_LEVEL)
     )
@@ -66,3 +67,7 @@ class RiskFactorConfigurationUpdateSchema(RiskFactorNormalizeMixin, Schema):
     )
 
     is_active = fields.Bool(required=False)
+
+    @pre_load
+    def normalize_fields(self, data, **kwargs):
+        return apply_normalization_rules(data, RISK_FACTOR_NORMALIZATION_RULES)

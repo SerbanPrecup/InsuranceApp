@@ -1,14 +1,21 @@
-from datetime import date
 from marshmallow import (
     Schema,
     fields,
     validate,
     validates_schema,
-    ValidationError,
     pre_load,
 )
+from app.schemas.normalizers import (
+    apply_normalization_rules,
+    normalize_str_field,
+)
+from app.schemas.validators import validate_date_range, validate_not_in_past
 
 STATUS = ["draft", "active", "expired", "cancelled"]
+
+POLICY_CANCEL_NORMALIZATION_RULES = {
+    "reason": (normalize_str_field, lambda v: " ".join(v.strip().split())),
+}
 
 
 class PlainPolicySchema(Schema):
@@ -48,14 +55,8 @@ class PolicyCreateSchema(Schema):
 
     @validates_schema
     def validate_dates(self, data, **kwargs):
-        start = data.get("start_date")
-        end = data.get("end_date")
-
-        if start and end and end <= start:
-            raise ValidationError({"end_date": ["must be after start_date"]})
-
-        if start and start < date.today():
-            raise ValidationError({"start_date": ["cannot be in the past"]})
+        validate_date_range(data, "start_date", "end_date", allow_equal=False)
+        validate_not_in_past(data, "start_date")
 
 
 class PolicyCancelSchema(Schema):
@@ -65,6 +66,6 @@ class PolicyCancelSchema(Schema):
 
     @pre_load
     def normalize_reason(self, data, **kwargs):
-        if "reason" in data and isinstance(data["reason"], str):
-            data["reason"] = " ".join(data["reason"].strip().split())
-        return data
+        return apply_normalization_rules(
+            data, POLICY_CANCEL_NORMALIZATION_RULES
+        )
