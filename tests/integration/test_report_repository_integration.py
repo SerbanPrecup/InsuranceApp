@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -11,6 +12,10 @@ from app.repositories.report_repository import (
 from app.models import PolicyModel, PolicyStatus, CurrencyModel
 
 from tests.helpers import seed_minimal_geo, client_payload, building_payload
+
+
+def _uid(prefix: str) -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:8]}"
 
 
 def _sum_dec(values):
@@ -25,14 +30,22 @@ def test_report_repository_groups_and_sums_by_city_and_currency(
 ):
     _, _, city = seed_minimal_geo(db_session)
     db_session.commit()
+    broker_code = _uid("UT-REP-BRK")
+    broker_email = f"ut.report.broker-{uuid.uuid4().hex[:8]}@test.com"
+    broker_phone = f"+407{uuid.uuid4().int % 10**8:08d}"
+    currency_code = f"E{uuid.uuid4().hex[:3].upper()}"
+    client1_identifier = _uid("UT-CL")
+    client2_identifier = _uid("UT-CL")
+    client1_email = f"ut.cl1-{uuid.uuid4().hex[:8]}@test.com"
+    client2_email = f"ut.cl2-{uuid.uuid4().hex[:8]}@test.com"
 
     rv_broker = client.post(
         "/api/admin/brokers",
         json={
-            "broker_code": "UT-REP-BRK-01",
+            "broker_code": broker_code,
             "name": "UT Report Broker",
-            "email": "ut.report.broker@test.com",
-            "phone": "+40712300001",
+            "email": broker_email,
+            "phone": broker_phone,
             "commission_percentage": 0.01,
         },
     )
@@ -42,7 +55,7 @@ def test_report_repository_groups_and_sums_by_city_and_currency(
     rv_cur = client.post(
         "/api/admin/currencies",
         json={
-            "code": "EURO",
+            "code": currency_code,
             "name": "Euro",
             "exchange_rate_to_base": "5.00",
             "is_active": True,
@@ -53,7 +66,9 @@ def test_report_repository_groups_and_sums_by_city_and_currency(
 
     rv_c1 = client.post(
         "/api/brokers/clients",
-        json=client_payload(identifier="UT-CL-01", email="ut.cl1@test.com"),
+        json=client_payload(
+            identifier=client1_identifier, email=client1_email
+        ),
     )
     assert rv_c1.status_code == 201, rv_c1.get_json()
     client1_id = rv_c1.get_json()["id"]
@@ -67,7 +82,9 @@ def test_report_repository_groups_and_sums_by_city_and_currency(
 
     rv_c2 = client.post(
         "/api/brokers/clients",
-        json=client_payload(identifier="UT-CL-02", email="ut.cl2@test.com"),
+        json=client_payload(
+            identifier=client2_identifier, email=client2_email
+        ),
     )
     assert rv_c2.status_code == 201, rv_c2.get_json()
     client2_id = rv_c2.get_json()["id"]
@@ -146,7 +163,8 @@ def test_report_repository_groups_and_sums_by_city_and_currency(
         (
             r
             for r in rows
-            if r["group_name"] == city.name and r["currency"] == "EURO"
+            if r["group_name"] == city.name
+            and r["currency"] == currency_code
         ),
         None,
     )
@@ -163,14 +181,20 @@ def test_report_repository_groups_and_sums_by_city_and_currency(
 def test_report_repository_applies_status_and_date_filters(client, db_session):
     _, _, city = seed_minimal_geo(db_session)
     db_session.commit()
+    broker_code = _uid("UT-REP-BRK")
+    broker_email = f"ut.report.broker-{uuid.uuid4().hex[:8]}@test.com"
+    broker_phone = f"+407{uuid.uuid4().int % 10**8:08d}"
+    currency_code = f"R{uuid.uuid4().hex[:3].upper()}"
+    client_identifier = _uid("UT-CL")
+    client_email = f"ut.cl3-{uuid.uuid4().hex[:8]}@test.com"
 
     rv_broker = client.post(
         "/api/admin/brokers",
         json={
-            "broker_code": "UT-REP-BRK-02",
+            "broker_code": broker_code,
             "name": "UT Report Broker",
-            "email": "ut.report.broker2@test.com",
-            "phone": "+40712340002",
+            "email": broker_email,
+            "phone": broker_phone,
             "commission_percentage": 0.01,
         },
     )
@@ -180,7 +204,7 @@ def test_report_repository_applies_status_and_date_filters(client, db_session):
     rv_cur = client.post(
         "/api/admin/currencies",
         json={
-            "code": "RONX",
+            "code": currency_code,
             "name": "Ron",
             "exchange_rate_to_base": "1.00",
             "is_active": True,
@@ -191,7 +215,7 @@ def test_report_repository_applies_status_and_date_filters(client, db_session):
 
     rv_c = client.post(
         "/api/brokers/clients",
-        json=client_payload(identifier="UT-CL-03", email="ut.cl3@test.com"),
+        json=client_payload(identifier=client_identifier, email=client_email),
     )
     assert rv_c.status_code == 201, rv_c.get_json()
     client_id = rv_c.get_json()["id"]
@@ -262,7 +286,8 @@ def test_report_repository_applies_status_and_date_filters(client, db_session):
         (
             r
             for r in rows_active
-            if r["group_name"] == city.name and r["currency"] == "RONX"
+            if r["group_name"] == city.name
+            and r["currency"] == currency_code
         ),
         None,
     )
@@ -283,14 +308,20 @@ def test_report_repository_excludes_policy_ending_after_date_to(
 ):
     _, _, city = seed_minimal_geo(db_session)
     db_session.commit()
+    broker_code = _uid("UT-REP-BRK")
+    broker_email = f"ut.report.broker-{uuid.uuid4().hex[:8]}@test.com"
+    broker_phone = f"+407{uuid.uuid4().int % 10**8:08d}"
+    currency_code = f"Y{uuid.uuid4().hex[:3].upper()}"
+    client_identifier = _uid("UT-CL")
+    client_email = f"ut.cl4-{uuid.uuid4().hex[:8]}@test.com"
 
     rv_broker = client.post(
         "/api/admin/brokers",
         json={
-            "broker_code": "UT-REP-BRK-03",
+            "broker_code": broker_code,
             "name": "UT Report Broker",
-            "email": "ut.report.broker3@test.com",
-            "phone": "+40712340003",
+            "email": broker_email,
+            "phone": broker_phone,
             "commission_percentage": 0.01,
         },
     )
@@ -300,7 +331,7 @@ def test_report_repository_excludes_policy_ending_after_date_to(
     rv_cur = client.post(
         "/api/admin/currencies",
         json={
-            "code": "RONY",
+            "code": currency_code,
             "name": "Ron Y",
             "exchange_rate_to_base": "1.00",
             "is_active": True,
@@ -311,7 +342,7 @@ def test_report_repository_excludes_policy_ending_after_date_to(
 
     rv_c = client.post(
         "/api/brokers/clients",
-        json=client_payload(identifier="UT-CL-04", email="ut.cl4@test.com"),
+        json=client_payload(identifier=client_identifier, email=client_email),
     )
     assert rv_c.status_code == 201, rv_c.get_json()
     client_id = rv_c.get_json()["id"]
@@ -375,7 +406,8 @@ def test_report_repository_excludes_policy_ending_after_date_to(
         (
             r
             for r in rows
-            if r["group_name"] == city.name and r["currency"] == "RONY"
+            if r["group_name"] == city.name
+            and r["currency"] == currency_code
         ),
         None,
     )

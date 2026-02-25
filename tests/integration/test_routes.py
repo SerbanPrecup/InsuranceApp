@@ -200,7 +200,11 @@ def test_admin_brokers_routes_crud_and_activation(client, db_session):
     assert rv_list.headers.get("X-Total-Count") is not None
     assert rv_list.headers.get("X-Page") == "1"
     assert rv_list.headers.get("X-Page-Size") == "10"
-    assert any(b["id"] == broker_id for b in rv_list.get_json())
+    total = int(rv_list.headers["X-Total-Count"])
+    last_page = ((total - 1) // 10) + 1
+    rv_last_page = client.get(f"/api/admin/brokers?page={last_page}&page_size=10")
+    assert rv_last_page.status_code == 200
+    assert any(b["id"] == broker_id for b in rv_last_page.get_json())
 
     rv_get = client.get(f"/api/admin/brokers/{broker_id}")
     assert rv_get.status_code == 200
@@ -234,7 +238,13 @@ def test_admin_currencies_routes_crud_and_activation(client, db_session):
     assert rv_list.headers.get("X-Total-Count") is not None
     assert rv_list.headers.get("X-Page") == "1"
     assert rv_list.headers.get("X-Page-Size") == "10"
-    assert any(c["id"] == currency_id for c in rv_list.get_json())
+    total = int(rv_list.headers["X-Total-Count"])
+    last_page = ((total - 1) // 10) + 1
+    rv_last_page = client.get(
+        f"/api/admin/currencies?page={last_page}&page_size=10"
+    )
+    assert rv_last_page.status_code == 200
+    assert any(c["id"] == currency_id for c in rv_last_page.get_json())
 
     rv_get = client.get(f"/api/admin/currencies/{currency_id}")
     assert rv_get.status_code == 200
