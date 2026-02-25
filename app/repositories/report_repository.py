@@ -77,12 +77,12 @@ class ReportRepository:
                 group_name_col.label("group_name"),
                 currency_code_col.label("currency"),
                 func.count(PolicyModel.id).label("policy_count"),
-                func.coalesce(func.sum(PolicyModel.final_premium), 0).label(
+                func.sum(PolicyModel.final_premium).label(
                     "total_final_premium"
                 ),
-                func.coalesce(
-                    func.sum(total_final_premium_in_base_expr), 0
-                ).label("total_final_premium_in_base_currency"),
+                func.sum(total_final_premium_in_base_expr).label(
+                    "total_final_premium_in_base_currency"
+                ),
             )
             .where(PolicyModel.start_date >= filters.date_from)
             .where(PolicyModel.end_date <= filters.date_to)

@@ -12,7 +12,6 @@ from app.repositories.report_repository import (
     ReportGroupBy,
     ReportFilters,
 )
-from app.services.errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -33,26 +32,11 @@ class ReportService:
         building_type: str | None = None,
     ) -> List[dict]:
 
-        self._validate_date_range(date_from, date_to)
+        status_enum = PolicyStatus(status) if status is not None else None
 
-        if currency_code is not None:
-            currency_code = currency_code.strip().upper()
-            if not currency_code:
-                raise ValidationError("currency is invalid")
-
-        try:
-            status_enum = PolicyStatus(status) if status is not None else None
-        except ValueError:
-            raise ValidationError("status is invalid")
-
-        try:
-            building_type_enum = (
-                BuildingType(building_type)
-                if building_type is not None
-                else None
-            )
-        except ValueError:
-            raise ValidationError("buildingType is invalid")
+        building_type_enum = (
+            BuildingType(building_type) if building_type is not None else None
+        )
 
         filters = ReportFilters(
             date_from=date_from,
@@ -79,11 +63,3 @@ class ReportService:
             building_type,
         )
         return rows
-
-    @staticmethod
-    def _validate_date_range(date_from: date, date_to: date) -> None:
-        if date_from is None or date_to is None:
-            raise ValidationError("date_from and date_to are required")
-
-        if date_from > date_to:
-            raise ValidationError("date_from must be <= date_to")

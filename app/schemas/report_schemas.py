@@ -1,11 +1,11 @@
 from __future__ import annotations
-
 from marshmallow import (
     Schema,
     fields,
     validate,
     validates_schema,
     ValidationError,
+    pre_load,
 )
 
 
@@ -29,6 +29,20 @@ class ReportQuerySchema(Schema):
         validate=validate.OneOf(BUILDING_TYPES),
         data_key="buildingType",
     )
+
+    @pre_load
+    def normalize_string(self, data, **kwargs):
+        data = data.copy()
+        for key in ("status", "buildingType"):
+            if key in data and isinstance(data[key], str):
+                val = data[key].strip().lower()
+                data[key] = val if val else None
+
+        if "currency" in data and isinstance(data["currency"], str):
+            val = data["currency"].strip().upper()
+            data["currency"] = val if val else None
+
+        return data
 
     @validates_schema
     def validate_date_range(self, data, **kwargs):
