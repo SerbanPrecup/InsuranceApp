@@ -59,6 +59,15 @@ class PolicyCreateSchema(Schema):
         validate_not_in_past(data, "start_date")
 
 
+class PolicyPreviewSchema(Schema):
+    base_premium = fields.Decimal(as_string=True, dump_only=True)
+    fee_percentage = fields.Decimal(as_string=True, dump_only=True)
+    risk_percentage = fields.Decimal(as_string=True, dump_only=True)
+    broker_percentage = fields.Decimal(as_string=True, dump_only=True)
+    total_percentage = fields.Decimal(as_string=True, dump_only=True)
+    final_premium = fields.Decimal(as_string=True, dump_only=True)
+
+
 class PolicyCancelSchema(Schema):
     reason = fields.Str(
         required=True, validate=validate.Length(min=1, max=500)

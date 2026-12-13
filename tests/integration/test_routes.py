@@ -1,3 +1,4 @@
+from decimal import Decimal
 import uuid
 from datetime import date, timedelta
 
@@ -43,6 +44,18 @@ def test_geography_routes_list(client, db_session):
     assert rv3.status_code == 200
     data3 = rv3.get_json()
     assert any(ct["id"] == city.id for ct in data3)
+
+    rv4 = client.get(f"/api/brokers/cities/{city.id}")
+    assert rv4.status_code == 200
+    data4 = rv4.get_json()
+    assert data4["county"]["id"] == county.id
+    assert data4["county"]["country"]["id"] == country.id
+
+    rv5 = client.get(f"/api/brokers/counties/{county.id}")
+    assert rv5.status_code == 200
+    assert rv5.get_json()["country"]["id"] == country.id
+
+    assert client.get("/api/brokers/cities/999999").status_code == 404
 
 
 def test_clients_routes_list_and_get(client, db_session):
@@ -429,21 +442,31 @@ def test_policies_routes_create_list_get_activate_cancel(client, db_session):
     start_date = date.today() + timedelta(days=1)
     end_date = start_date + timedelta(days=30)
 
-    rv_create = client.post(
-        "/api/brokers/policies",
-        json={
-            "client_id": client_id,
-            "building_id": building_id,
-            "broker_id": broker_id,
-            "currency_id": currency_id,
-            "base_premium": "100.00",
-            "start_date": str(start_date),
-            "end_date": str(end_date),
-        },
+    policy_body = {
+        "client_id": client_id,
+        "building_id": building_id,
+        "broker_id": broker_id,
+        "currency_id": currency_id,
+        "base_premium": "100.00",
+        "start_date": str(start_date),
+        "end_date": str(end_date),
+    }
+
+    rv_preview = client.post(
+        "/api/brokers/policies/preview", json=policy_body
     )
+    assert rv_preview.status_code == 200, rv_preview.get_json()
+    preview = rv_preview.get_json()
+    assert Decimal(preview["broker_percentage"]) == Decimal("0.01")
+    assert Decimal(preview["final_premium"]) == (
+        Decimal("100.00") * (1 + Decimal(preview["total_percentage"]))
+    ).quantize(Decimal("0.01"))
+
+    rv_create = client.post("/api/brokers/policies", json=policy_body)
     assert rv_create.status_code == 201, rv_create.get_json()
     policy_id = rv_create.get_json()["id"]
     assert rv_create.get_json()["status"] == "draft"
+    assert rv_create.get_json()["final_premium"] == preview["final_premium"]
 
     rv_list = client.get("/api/brokers/policies?page=1&pageSize=10")
     assert rv_list.status_code == 200

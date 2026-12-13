@@ -515,3 +515,56 @@ def test_list_policies_delegates_to_repo_with_parsed_args():
     assert kwargs["end_date"] == date(2026, 2, 28)
     assert kwargs["limit"] == 5
     assert kwargs["offset"] == 5
+
+
+def _preview_payload():
+    return {
+        "base_premium": Decimal("100"),
+        "start_date": date.today() + timedelta(days=1),
+        "end_date": date.today() + timedelta(days=30),
+        "client_id": 1,
+        "building_id": 1,
+        "broker_id": 1,
+        "currency_id": 1,
+    }
+
+
+def test_preview_returns_calculation_without_saving():
+    svc, session = _mk_service_with_mocks()
+    svc.client_repo.get_by_id.return_value = _mk_client(1)
+    svc.building_repo.get_by_id.return_value = _mk_building(owner_id=1)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        commission_percentage=Decimal("0.05")
+    )
+    svc.currency_repo.get_by_id.return_value = _mk_currency(is_active=True)
+    calc_res = Mock()
+    svc.calc_service.calculate.return_value = calc_res
+
+    res = svc.preview(_preview_payload())
+
+    assert res is calc_res
+    _, kwargs = svc.calc_service.calculate.call_args
+    assert kwargs["broker_commission_percentage"] == Decimal("0.05")
+    svc.policy_repo.add.assert_not_called()
+    session.commit.assert_not_called()
+
+
+def test_preview_rejects_building_of_other_client():
+    svc, _ = _mk_service_with_mocks()
+    svc.client_repo.get_by_id.return_value = _mk_client(1)
+    svc.building_repo.get_by_id.return_value = _mk_building(owner_id=2)
+
+    with pytest.raises(ValidationError):
+        svc.preview(_preview_payload())
+
+
+def test_preview_rejects_inactive_broker():
+    svc, _ = _mk_service_with_mocks()
+    svc.client_repo.get_by_id.return_value = _mk_client(1)
+    svc.building_repo.get_by_id.return_value = _mk_building(owner_id=1)
+    svc.broker_repo.get_by_id.return_value = _mk_broker(
+        status=BrokerStatus.inactive
+    )
+
+    with pytest.raises(ValidationError):
+        svc.preview(_preview_payload())

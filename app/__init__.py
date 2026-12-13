@@ -1,5 +1,8 @@
 from dotenv import load_dotenv
+
+load_dotenv()
 from flask import Flask, g
+from flask_cors import CORS
 from flask_smorest import Api
 
 from .config import Config
@@ -12,7 +15,6 @@ from .services.policy_expiration_sync_service import (
 
 
 def create_app(test_config: dict | None = None):
-    load_dotenv()
 
     app = Flask(__name__)
     configure_logging()
@@ -23,6 +25,14 @@ def create_app(test_config: dict | None = None):
 
     db.init_app(app)
     migrate.init_app(app, db)
+
+    CORS(
+        app,
+        resources={
+            r"/api/*": {"origins": app.config.get("CORS_ORIGINS")}
+        },
+        expose_headers=["X-Total-Count", "X-Page", "X-Page-Size"],
+    )
 
     @app.after_request
     def add_pagination_headers(response):

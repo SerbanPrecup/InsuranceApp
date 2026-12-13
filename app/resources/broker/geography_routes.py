@@ -2,6 +2,8 @@ from flask_smorest import Blueprint
 
 from app.extensions import db
 from app.schemas.geography_schemas import (
+    CityLocationSchema,
+    CountyLocationSchema,
     PlainCitySchema,
     PlainCountrySchema,
     PlainCountySchema,
@@ -69,3 +71,15 @@ def get_cities(county_id: int):
         "X-Page-Size": str(page_size),
     }
     return items
+
+
+@blp.route("/counties/<int:county_id>", methods=["GET"])
+@blp.response(200, CountyLocationSchema)
+def get_county(county_id: int):
+    return GeographyService(db.session).get_county(county_id)
+
+
+@blp.route("/cities/<int:city_id>", methods=["GET"])
+@blp.response(200, CityLocationSchema)
+def get_city(city_id: int):
+    return GeographyService(db.session).get_city(city_id)

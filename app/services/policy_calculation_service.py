@@ -18,6 +18,9 @@ class PremiumCalculationResult:
     base_premium: Decimal
     total_percentage: Decimal
     final_premium: Decimal
+    fee_percentage: Decimal = Decimal("0")
+    risk_percentage: Decimal = Decimal("0")
+    broker_percentage: Decimal = Decimal("0")
 
 
 class PolicyCalculationService:
@@ -69,6 +72,9 @@ class PolicyCalculationService:
             base_premium=base_premium,
             total_percentage=total_fraction,
             final_premium=final_prem,
+            fee_percentage=fee_fraction,
+            risk_percentage=risk_fraction,
+            broker_percentage=broker_fraction,
         )
 
     def _sum_risks(self, level: RiskFactorLevel, reference_id: str) -> Decimal:

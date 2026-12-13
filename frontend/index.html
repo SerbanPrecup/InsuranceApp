@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InsuranceApp</title>
+    <script>
+      // Apply the saved day/night theme before React loads, so the page does not flash white.
+      try {
+        var s = localStorage.getItem('mantine-color-scheme-value') || 'auto'
+        if (s === 'auto') s = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.setAttribute('data-mantine-color-scheme', s)
+      } catch (e) {}
+    </script>
+    <style>
+      html[data-mantine-color-scheme='dark'] { background: #131929; color-scheme: dark; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

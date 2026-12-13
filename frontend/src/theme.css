@@ -1,0 +1,20 @@
+/* Night-mode refinements on top of the palette in theme.ts */
+
+/* Gentle depth for cards instead of flat boxes. */
+[data-mantine-color-scheme='dark'] .mantine-Card-root,
+[data-mantine-color-scheme='dark'] .mantine-Paper-root[data-with-border] {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* Table headers: a touch dimmer than the data, so rows are easier to scan. */
+[data-mantine-color-scheme='dark'] .mantine-Table-th {
+  color: var(--mantine-color-dark-1);
+}
+
+/* Header and sidebar: a hairline divider that is visible but not harsh. */
+[data-mantine-color-scheme='dark'] .mantine-AppShell-header,
+[data-mantine-color-scheme='dark'] .mantine-AppShell-navbar {
+  border-color: var(--mantine-color-dark-5);
+}

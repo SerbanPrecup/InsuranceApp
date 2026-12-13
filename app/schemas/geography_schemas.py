@@ -32,3 +32,11 @@ class CitySchema(PlainCitySchema):
     buildings = fields.List(
         fields.Nested("PlainBuildingSchema"), dump_only=True
     )
+
+
+class CountyLocationSchema(PlainCountySchema):
+    country = fields.Nested(PlainCountrySchema, dump_only=True)
+
+
+class CityLocationSchema(PlainCitySchema):
+    county = fields.Nested(CountyLocationSchema, dump_only=True)

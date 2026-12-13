@@ -150,6 +150,7 @@ Environment variables:
 * `DATABASE_URL` (required)
 * `LOG_LEVEL` (optional, default: INFO)
 * `LOG_DIR` (optional, default: logs)
+* `CORS_ORIGINS` (optional, default: http://localhost:5173; comma-separated origins allowed to call the API)
 
 Example:
 
@@ -222,6 +223,35 @@ http://localhost:5000
 
 ---
 
+## Web Interface (frontend/)
+
+A React + TypeScript single-page app for brokers and administrators lives in `frontend/`.
+
+* **Stack:** Vite, React, TypeScript, Mantine UI, TanStack Query, React Router, react-i18next, Recharts
+* **Languages:** Romanian / English, switched with the flag buttons in the header (choice is remembered)
+* **Roles:** switch between *Broker* and *Administrator* in the header (the API has no authentication yet)
+* **Broker:** clients (search, create, edit), buildings, policies list with filters, policy detail with
+  activate / cancel, and a 4-step **New policy** wizard that shows the final premium before saving
+  (via `POST /api/brokers/policies/preview`)
+* **Admin:** brokers, currencies, fees, risk factors (activate / deactivate with a switch) and reports
+  (table + chart + CSV export)
+
+Run it (Node.js 20+), with the Flask API running on port 5000:
+
+```
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. In development, Vite proxies `/api` to `http://localhost:5000`
+(set `API_URL` to use another backend). The Flask API also allows CORS from the origins in
+`CORS_ORIGINS` (default `http://localhost:5173`, comma-separated).
+
+Build for production: `npm run build` (output in `frontend/dist/`).
+
+---
+
 ## API Endpoints (High-Level)
 
 ### Broker - Clients
@@ -242,6 +272,7 @@ http://localhost:5000
 
 * GET `/api/brokers/policies`
 * GET `/api/brokers/policies/{id}`
+* POST `/api/brokers/policies/preview` (calculate premium without saving)
 * POST `/api/brokers/policies` (create draft)
 * POST `/api/brokers/policies/{id}/activate`
 * POST `/api/brokers/policies/{id}/cancel`

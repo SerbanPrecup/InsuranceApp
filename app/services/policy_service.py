@@ -20,7 +20,10 @@ from app.repositories.risk_factor_configuration_repository import (
     RiskFactorConfigurationRepository,
 )
 
-from app.services.policy_calculation_service import PolicyCalculationService
+from app.services.policy_calculation_service import (
+    PolicyCalculationService,
+    PremiumCalculationResult,
+)
 from app.services.errors import (
     ValidationError,
     NotFoundError,
@@ -52,6 +55,16 @@ class PolicyService:
             raise NotFoundError("Policy", policy_id)
         return policy
 
+    def preview(self, data: dict) -> PremiumCalculationResult:
+        """Calculate the premium for a would-be policy without saving it."""
+        building, broker, _ = self._resolve_policy_refs(data)
+        return self.calc_service.calculate(
+            base_premium=data["base_premium"],
+            building=building,
+            at_date=date.today(),
+            broker_commission_percentage=broker.commission_percentage,
+        )
+
     def create_draft(self, data: dict) -> PolicyModel:
         base_premium = data["base_premium"]
 
@@ -59,34 +72,11 @@ class PolicyService:
         end_date = data["end_date"]
 
         client_id = data["client_id"]
-        client = self.client_repo.get_by_id(client_id)
-        if not client:
-            raise NotFoundError("Client", client_id)
-
         building_id = data["building_id"]
-        building = self.building_repo.get_by_id(building_id)
-        if not building:
-            raise NotFoundError("Building", building_id)
-        if building.owner_id != client_id:
-            raise ValidationError(
-                "Building does not belong to the provided client"
-            )
-
         broker_id = data["broker_id"]
-        broker = self.broker_repo.get_by_id(broker_id)
-        if not broker:
-            raise NotFoundError("Broker", broker_id)
-        if broker.status != BrokerStatus.active:
-            raise ValidationError(
-                "Broker is inactive and cannot create policies"
-            )
-
         currency_id = data["currency_id"]
-        currency = self.currency_repo.get_by_id(currency_id)
-        if not currency:
-            raise NotFoundError("Currency", currency_id)
-        if not currency.is_active:
-            raise ValidationError("Currency is inactive and cannot be used")
+
+        building, broker, _ = self._resolve_policy_refs(data)
 
         calc = self.calc_service.calculate(
             base_premium=base_premium,
@@ -320,6 +310,39 @@ class PolicyService:
             len(policies),
         )
         return len(policies)
+
+    def _resolve_policy_refs(self, data: dict):
+        client_id = data["client_id"]
+        client = self.client_repo.get_by_id(client_id)
+        if not client:
+            raise NotFoundError("Client", client_id)
+
+        building_id = data["building_id"]
+        building = self.building_repo.get_by_id(building_id)
+        if not building:
+            raise NotFoundError("Building", building_id)
+        if building.owner_id != client_id:
+            raise ValidationError(
+                "Building does not belong to the provided client"
+            )
+
+        broker_id = data["broker_id"]
+        broker = self.broker_repo.get_by_id(broker_id)
+        if not broker:
+            raise NotFoundError("Broker", broker_id)
+        if broker.status != BrokerStatus.active:
+            raise ValidationError(
+                "Broker is inactive and cannot create policies"
+            )
+
+        currency_id = data["currency_id"]
+        currency = self.currency_repo.get_by_id(currency_id)
+        if not currency:
+            raise NotFoundError("Currency", currency_id)
+        if not currency.is_active:
+            raise ValidationError("Currency is inactive and cannot be used")
+
+        return building, broker, currency
 
     def _generate_policy_number(self) -> str:
         return f"POL-{uuid4().hex[:12].upper()}"

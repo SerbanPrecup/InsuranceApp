@@ -8,6 +8,7 @@ from app.schemas.policy_schemas import (
     PolicySchema,
     PolicyCreateSchema,
     PolicyCancelSchema,
+    PolicyPreviewSchema,
 )
 from app.services.policy_expiration_sync_service import (
     PolicyExpirationSyncService,
@@ -61,6 +62,15 @@ class PoliciesCollection(MethodView):
     def post(self, payload):
         service = PolicyService(db.session)
         return service.create_draft(payload)
+
+
+@blp.route("/policies/preview")
+class PolicyPreview(MethodView):
+    @blp.arguments(PolicyCreateSchema)
+    @blp.response(200, PolicyPreviewSchema)
+    def post(self, payload):
+        service = PolicyService(db.session)
+        return service.preview(payload)
 
 
 @blp.route("/policies/<int:policy_id>")

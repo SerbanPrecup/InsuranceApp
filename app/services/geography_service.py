@@ -55,3 +55,9 @@ class GeographyService:
         if not city:
             raise NotFoundError("City", city_id)
         return city
+
+    def get_county(self, county_id: int):
+        county = self.repo.get_county(county_id)
+        if not county:
+            raise NotFoundError("County", county_id)
+        return county
