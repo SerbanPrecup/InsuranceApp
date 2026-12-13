@@ -23,3 +23,7 @@ Thumbs.db
 logs/
 
 .coverage
+
+# Postman (local workspace, synced to the Postman cloud)
+.postman/
+postman/
