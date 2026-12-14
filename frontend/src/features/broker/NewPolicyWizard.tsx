@@ -3,7 +3,6 @@ import {
   Badge,
   Button,
   Card,
-  Divider,
   Group,
   Loader,
   NumberInput,
@@ -16,7 +15,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core'
-import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
+import { useDebouncedValue, useDisclosure, useMediaQuery } from '@mantine/hooks'
 import {
   IconAlertTriangle,
   IconBuildingSkyscraper,
@@ -26,33 +25,35 @@ import {
   IconSearch,
   IconUser,
 } from '@tabler/icons-react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brokersApi, clientsApi, currenciesApi, policiesApi } from '../../api'
-import { PageHeader } from '../../components/common'
+import { PageHeader, QueryState } from '../../components/common'
+import { PremiumFacade } from '../../components/PremiumFacade'
+import { DateField } from '../../components/DateField'
 import { errorMessage } from '../../lib/errors'
 import { addDaysIso, todayIso, useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import type { Building, Client, PolicyCreate } from '../../types'
 import { BuildingFormModal } from './BuildingFormModal'
 import { ClientFormModal } from './ClientFormModal'
+import classes from './NewPolicyWizard.module.css'
 
 /** A big clickable card used to pick a client or a building. */
 function ChoiceCard({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <UnstyledButton onClick={onClick} aria-pressed={selected} style={{ display: 'block', width: '100%' }}>
-      <Card
-        withBorder
-        padding="md"
-        style={{
-          borderColor: selected ? 'var(--mantine-color-blue-6)' : undefined,
-          borderWidth: selected ? 2 : 1,
-          background: selected ? 'var(--mantine-color-blue-light)' : undefined,
-        }}
-      >
+    // A flat bordered tile, not a Card: these sit inside the wizard card.
+    <UnstyledButton
+      onClick={onClick}
+      aria-pressed={selected}
+      p="md"
+      className={classes.choice}
+      data-selected={selected || undefined}
+    >
+      <div>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <div style={{ minWidth: 0 }}>{children}</div>
           {selected && (
@@ -61,13 +62,13 @@ function ChoiceCard({ selected, onClick, children }: { selected: boolean; onClic
             </Badge>
           )}
         </Group>
-      </Card>
+      </div>
     </UnstyledButton>
   )
 }
 
 export function NewPolicyWizard() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const fmt = useFormat()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -87,6 +88,15 @@ export function NewPolicyWizard() {
   const [startDate, setStartDate] = useState(tomorrow)
   const [endDate, setEndDate] = useState(addDaysIso(tomorrow, 364))
   const [showErrors, setShowErrors] = useState(false)
+  // Moving the start date keeps the chosen duration, so the period never turns invalid by accident.
+  const changeStart = (v: string | null) => {
+    const next = v ?? ''
+    if (next && startDate && endDate) {
+      const days = Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86_400_000)
+      setEndDate(addDaysIso(next, days))
+    }
+    setStartDate(next)
+  }
 
   // ---- Step 1: client
   const [search, setSearch] = useState('')
@@ -95,6 +105,7 @@ export function NewPolicyWizard() {
   const clients = useQuery({
     queryKey: ['clients', debounced, 1, 'wizard'],
     queryFn: () => clientsApi.list({ search: debounced, page: 1, pageSize: 8 }),
+    placeholderData: keepPreviousData,
   })
   const selectedClient = useQuery({
     queryKey: ['client', clientId],
@@ -178,18 +189,38 @@ export function NewPolicyWizard() {
 
   const err = (e: string | null) => (showErrors ? e : null)
 
+  // On phones the four labelled steps don't fit on one row: show only the step circles,
+  // plus one line naming the current step.
+  const narrow = useMediaQuery('(max-width: 48em)')
+  const STEP_KEYS = ['Client', 'Building', 'Details', 'Summary'] as const
+  const stepText = (k: (typeof STEP_KEYS)[number]) =>
+    narrow ? {} : { label: t(`wizard.step${k}`), description: t(`wizard.step${k}Desc`) }
+
   return (
     <>
       <PageHeader title={t('wizard.title')} subtitle={t('wizard.subtitle')} />
 
-      <Card withBorder padding="xl">
-        <Stepper active={step} onStepClick={(s) => reachable(s) && setStep(s)} allowNextStepsSelect={false}>
+      <Card withBorder p={{ base: 'md', sm: 'xl' }}>
+        {narrow && (
+          <Text size="sm" c="dimmed" mb="xs" aria-live="polite">
+            {t('wizard.stepOf', { n: step + 1, total: 4 })} ·{' '}
+            <Text span fw={600} c="var(--mantine-color-text)">
+              {t(`wizard.step${STEP_KEYS[step]}`)}
+            </Text>
+          </Text>
+        )}
+        <Stepper
+          active={step}
+          onStepClick={(s) => reachable(s) && setStep(s)}
+          allowNextStepsSelect={false}
+          size={narrow ? 'sm' : 'md'}
+        >
           {/* STEP 1 — CLIENT */}
-          <Stepper.Step label={t('wizard.stepClient')} description={t('wizard.stepClientDesc')} icon={<IconUser size={18} />}>
+          <Stepper.Step {...stepText('Client')} icon={<IconUser size={18} />}>
             <Stack mt="lg">
-              <Group justify="space-between" wrap="nowrap">
+              <Group justify="space-between" align="flex-end" gap="sm">
                 <TextInput
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, minWidth: 220 }}
                   size="md"
                   leftSection={<IconSearch size={16} />}
                   placeholder={t('clients.searchPlaceholder')}
@@ -198,39 +229,39 @@ export function NewPolicyWizard() {
                   onChange={(e) => setSearch(e.currentTarget.value)}
                   data-autofocus
                 />
-                <Button variant="light" leftSection={<IconPlus size={16} />} onClick={clientModal.open} mt={24}>
+                <Button variant="light" size="md" leftSection={<IconPlus size={16} />} onClick={clientModal.open}>
                   {t('wizard.newClient')}
                 </Button>
               </Group>
-              {clients.isLoading && <Loader size="sm" />}
-              {clients.data?.items.length === 0 && <Text c="dimmed">{t('wizard.noClients')}</Text>}
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                {clients.data?.items.map((c: Client) => (
-                  <ChoiceCard
-                    key={c.id}
-                    selected={c.id === clientId}
-                    onClick={() => {
-                      if (c.id !== clientId) setBuildingId(null)
-                      setClientId(c.id)
-                    }}
-                  >
-                    <Text fw={600} truncate>
-                      {c.name}
-                    </Text>
-                    <Text size="sm" c="dimmed">
-                      {t(`clientType.${c.client_type}`)} · {c.identifier}
-                    </Text>
-                  </ChoiceCard>
-                ))}
-              </SimpleGrid>
+              <QueryState isLoading={clients.isLoading} error={clients.error} onRetry={clients.refetch}>
+                {clients.data?.items.length === 0 && <Text c="dimmed">{t('wizard.noClients')}</Text>}
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  {clients.data?.items.map((c: Client) => (
+                    <ChoiceCard
+                      key={c.id}
+                      selected={c.id === clientId}
+                      onClick={() => {
+                        if (c.id !== clientId) setBuildingId(null)
+                        setClientId(c.id)
+                      }}
+                    >
+                      <Text fw={600} truncate>
+                        {c.name}
+                      </Text>
+                      <Text size="sm" c="dimmed">
+                        {t(`clientType.${c.client_type}`)} · {c.identifier}
+                      </Text>
+                    </ChoiceCard>
+                  ))}
+                </SimpleGrid>
+              </QueryState>
               {showErrors && !clientId && <Text c="red" size="sm">{t('errors.required')}</Text>}
             </Stack>
           </Stepper.Step>
 
           {/* STEP 2 — BUILDING */}
           <Stepper.Step
-            label={t('wizard.stepBuilding')}
-            description={t('wizard.stepBuildingDesc')}
+            {...stepText('Building')}
             icon={<IconBuildingSkyscraper size={18} />}
           >
             <Stack mt="lg">
@@ -245,9 +276,14 @@ export function NewPolicyWizard() {
                   {t('wizard.newBuilding')}
                 </Button>
               </Group>
+              {selectedClient.error && (
+                <QueryState isLoading={false} error={selectedClient.error} onRetry={selectedClient.refetch}>
+                  {null}
+                </QueryState>
+              )}
               {selectedClient.isLoading && <Loader size="sm" />}
               {selectedClient.data && buildings.length === 0 && (
-                <Alert color="blue" icon={<IconInfoCircle />}>
+                <Alert color="petrol" icon={<IconInfoCircle />}>
                   {t('wizard.noBuildings')}
                 </Alert>
               )}
@@ -273,8 +309,15 @@ export function NewPolicyWizard() {
           </Stepper.Step>
 
           {/* STEP 3 — DETAILS */}
-          <Stepper.Step label={t('wizard.stepDetails')} description={t('wizard.stepDetailsDesc')}>
+          <Stepper.Step {...stepText('Details')}>
             <Stack mt="lg" maw={720}>
+              {[brokers, currencies]
+                .filter((q) => q.error)
+                .map((q, i) => (
+                  <QueryState key={i} isLoading={false} error={q.error} onRetry={q.refetch}>
+                    {null}
+                  </QueryState>
+                ))}
               {brokers.data && activeBrokers.length === 0 && (
                 <Alert color="orange" icon={<IconAlertTriangle />}>
                   {t('wizard.noActiveBrokers')}
@@ -315,7 +358,8 @@ export function NewPolicyWizard() {
                 required
                 min={0}
                 decimalScale={2}
-                thousandSeparator=" "
+                decimalSeparator={i18n.language === 'ro' ? ',' : '.'}
+                thousandSeparator={i18n.language === 'ro' ? '.' : ','}
                 rightSection={<Text size="sm" c="dimmed" pr="sm">{currency?.code}</Text>}
                 rightSectionWidth={60}
                 value={basePremium}
@@ -323,22 +367,20 @@ export function NewPolicyWizard() {
                 error={err(detailErrors.premium)}
               />
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput
-                  type="date"
+                <DateField
                   label={t('policies.startDate')}
                   required
-                  min={todayIso()}
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.currentTarget.value)}
+                  minDate={todayIso()}
+                  value={startDate || null}
+                  onChange={changeStart}
                   error={err(detailErrors.start)}
                 />
-                <TextInput
-                  type="date"
+                <DateField
                   label={t('policies.endDate')}
                   required
-                  min={startDate}
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.currentTarget.value)}
+                  minDate={startDate || todayIso()}
+                  value={endDate || null}
+                  onChange={(v) => setEndDate(v ?? '')}
                   error={err(detailErrors.end)}
                 />
               </SimpleGrid>
@@ -346,7 +388,7 @@ export function NewPolicyWizard() {
           </Stepper.Step>
 
           {/* STEP 4 — SUMMARY */}
-          <Stepper.Step label={t('wizard.stepSummary')} description={t('wizard.stepSummaryDesc')}>
+          <Stepper.Step {...stepText('Summary')}>
             <SimpleGrid cols={{ base: 1, md: 2 }} mt="lg" spacing="lg">
               <Card withBorder>
                 <Stack gap="sm">
@@ -364,10 +406,10 @@ export function NewPolicyWizard() {
                 </Stack>
               </Card>
 
-              <Card withBorder bg="var(--mantine-color-blue-light)">
-                <Text fw={600} mb="sm">
+              <Card withBorder>
+                <Title order={2} fz={18} mb="md">
                   {t('wizard.calculation')}
-                </Text>
+                </Title>
                 {preview.isFetching && !preview.data ? (
                   <Group gap="xs">
                     <Loader size="xs" />
@@ -379,19 +421,18 @@ export function NewPolicyWizard() {
                   </Alert>
                 ) : (
                   preview.data && (
-                    <Stack gap={6}>
-                      <SummaryRow label={t('policies.basePremium')} value={fmt.money(preview.data.base_premium, currency?.code)} />
-                      <SummaryRow label={t('wizard.fees')} value={fmt.percent(preview.data.fee_percentage, true)} />
-                      <SummaryRow label={t('wizard.risks')} value={fmt.percent(preview.data.risk_percentage, true)} />
-                      <SummaryRow label={t('wizard.commission')} value={fmt.percent(preview.data.broker_percentage, true)} />
-                      <Divider my={4} />
-                      <SummaryRow label={t('wizard.total')} value={fmt.percent(preview.data.total_percentage, true)} />
-                      <Group justify="space-between" mt="sm">
-                        <Text fw={600}>{t('policies.finalPremium')}</Text>
-                        <Title order={2} c="var(--mantine-color-blue-light-color)">
-                          {fmt.money(preview.data.final_premium, currency?.code)}
-                        </Title>
-                      </Group>
+                    <Stack gap="sm">
+                      <PremiumFacade
+                        base={Number(preview.data.base_premium)}
+                        final={Number(preview.data.final_premium)}
+                        currency={currency?.code ?? ''}
+                        rateToBase={currency ? Number(currency.exchange_rate_to_base) : undefined}
+                        floors={[
+                          { label: t('wizard.fees'), fraction: Number(preview.data.fee_percentage) },
+                          { label: t('wizard.risks'), fraction: Number(preview.data.risk_percentage) },
+                          { label: t('wizard.commission'), fraction: Number(preview.data.broker_percentage) },
+                        ]}
+                      />
                       <Text size="xs" c="dimmed">
                         {t('wizard.calcNote')}
                       </Text>
@@ -404,24 +445,29 @@ export function NewPolicyWizard() {
         </Stepper>
 
         <Group justify="space-between" mt="xl">
-          <Button variant="default" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
-            {t('common.back')}
-          </Button>
+          {step === 0 ? (
+            <Button variant="default" onClick={() => navigate('/broker/policies')}>
+              {t('common.cancel')}
+            </Button>
+          ) : (
+            <Button variant="default" onClick={() => setStep((s) => s - 1)}>
+              {t('common.back')}
+            </Button>
+          )}
           {step < 3 ? (
             <Button onClick={next}>{t('common.next')}</Button>
           ) : (
             <Group>
               <Button
                 variant="default"
-                disabled={!preview.data}
+                disabled={!preview.data || (create.isPending && create.variables !== false)}
                 loading={create.isPending && create.variables === false}
                 onClick={() => create.mutate(false)}
               >
                 {t('wizard.saveDraft')}
               </Button>
               <Button
-                color="green"
-                disabled={!preview.data}
+                disabled={!preview.data || (create.isPending && create.variables !== true)}
                 loading={create.isPending && create.variables === true}
                 onClick={() => create.mutate(true)}
               >

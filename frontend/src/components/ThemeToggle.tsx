@@ -13,7 +13,7 @@ export function ThemeToggle() {
     <Tooltip label={dark ? t('theme.light') : t('theme.dark')} withArrow>
       <Switch
         size="md"
-        color="dark.4"
+        color="petrol.6"
         checked={dark}
         onChange={(e) => setColorScheme(e.currentTarget.checked ? 'dark' : 'light')}
         aria-label={t('theme.toggle')}

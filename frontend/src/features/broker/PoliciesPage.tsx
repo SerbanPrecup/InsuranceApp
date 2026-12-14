@@ -1,9 +1,10 @@
-import { Button, Card, Chip, Group, Table, TextInput } from '@mantine/core'
+import { Button, Card, Chip, Group, Table } from '@mantine/core'
 import { IconFilePlus } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { policiesApi } from '../../api'
+import { DateField } from '../../components/DateField'
 import { EmptyState, PAGE_SIZE, PageHeader, PaginationFooter, QueryState, StatusBadge } from '../../components/common'
 import { useFormat } from '../../lib/format'
 import { POLICY_STATUSES } from '../../types'
@@ -67,17 +68,17 @@ export function PoliciesPage() {
             </Group>
           </Chip.Group>
           <Group gap="sm">
-            <TextInput
-              type="date"
+            <DateField
               label={t('common.from')}
-              value={startDate}
-              onChange={(e) => setFilter('startDate', e.currentTarget.value)}
+              clearable
+              value={startDate || null}
+              onChange={(v) => setFilter('startDate', v ?? '')}
             />
-            <TextInput
-              type="date"
+            <DateField
               label={t('common.to')}
-              value={endDate}
-              onChange={(e) => setFilter('endDate', e.currentTarget.value)}
+              clearable
+              value={endDate || null}
+              onChange={(v) => setFilter('endDate', v ?? '')}
             />
           </Group>
         </Group>

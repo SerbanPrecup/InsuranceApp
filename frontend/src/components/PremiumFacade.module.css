@@ -1,0 +1,153 @@
+.facade {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.elevation {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(118px, 40%) 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+
+  @media (max-width: $mantine-breakpoint-xs) {
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
+  }
+}
+
+.label {
+  font-family: var(--app-headings);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  min-width: 0;
+}
+
+.pct {
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
+.track {
+  height: 30px;
+  display: flex;
+  align-items: stretch;
+
+  @media (max-width: $mantine-breakpoint-xs) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 22px;
+  }
+}
+
+.bar {
+  display: block;
+  border-radius: 3px;
+  transform-origin: left center;
+  animation: raise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Ground floor first, the roof last: the building goes up. */
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+.value {
+  text-align: right;
+  font-weight: 600;
+  min-width: 92px;
+}
+
+/* Storeys: petrol with window mullions, like ribbon windows on a modernist block. */
+.row[data-kind='storey'] .bar {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--mantine-color-petrol-5) 0 26px,
+    var(--mantine-color-petrol-4) 26px 28px
+  );
+}
+
+/* A storey that lowers the premium is recessed: drawn as an outline, not a mass. */
+.row[data-kind='recess'] .bar {
+  background: transparent;
+  border: 2px dashed var(--mantine-color-petrol-5);
+}
+
+.row[data-kind='ground'] .bar {
+  background: var(--mantine-color-petrol-9);
+}
+
+[data-mantine-color-scheme='dark'] .row[data-kind='ground'] .bar {
+  background: var(--mantine-color-petrol-7);
+}
+
+/* The roof line: brass, with the rounded corner of the block. */
+.row[data-kind='roof'] .track {
+  height: 36px;
+}
+
+.row[data-kind='roof'] .bar {
+  background: var(--mantine-color-brass-5);
+  border-radius: 18px 18px 3px 3px;
+}
+
+.row[data-kind='roof'] .label,
+.row[data-kind='roof'] .value {
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
+.formula {
+  padding-top: 12px;
+  border-top: 1px solid var(--app-line-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  & span {
+    font-family: var(--app-headings);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+  }
+
+  & strong {
+    font-family: var(--app-headings);
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--mantine-color-petrol-9);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+[data-mantine-color-scheme='dark'] .total strong {
+  color: var(--mantine-color-brass-4);
+}
+
+@keyframes raise {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}

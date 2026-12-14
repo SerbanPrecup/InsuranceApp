@@ -17,6 +17,9 @@ export function useFormat() {
     return currency ? `${formatted} ${currency}` : formatted
   }
 
+  /** Short form for chart axes: 1.2 mil., 319 K. */
+  const compact = (value: number) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+
   /** API percentages are fractions (0.1 = 10%). */
   const percent = (fraction: string | number | null | undefined, signed = false) => {
     if (fraction === null || fraction === undefined || fraction === '') return '—'
@@ -39,7 +42,7 @@ export function useFormat() {
     return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
   }
 
-  return { money, percent, date, dateTime }
+  return { money, compact, percent, date, dateTime }
 }
 
 /** Fraction from the API → percent number for an input (0.1 → 10). */

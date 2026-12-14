@@ -1,20 +1,86 @@
-/* Night-mode refinements on top of the palette in theme.ts */
+/* World-level refinements on top of theme.ts: the modernist block. */
 
-/* Gentle depth for cards instead of flat boxes. */
+html,
+body {
+  background: var(--app-rail);
+}
+
+::selection {
+  background: var(--mantine-color-brass-2);
+  color: #16302b;
+}
+
+/* Numbers line up in every column and total. */
+.mantine-Table-td,
+.mantine-NumberInput-input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Headings and small labels speak in the 1930s geometric sans. */
+.mantine-Title-root,
+.mantine-Modal-title,
+.mantine-Tabs-tab,
+.mantine-Button-label,
+.mantine-SegmentedControl-label,
+.mantine-Stepper-stepLabel,
+.mantine-Badge-label,
+.mantine-InputWrapper-label {
+  font-family: var(--app-headings);
+}
+
+.mantine-InputWrapper-label {
+  font-weight: 500;
+}
+
+.mantine-Badge-label {
+  letter-spacing: 0.06em;
+}
+
+/* Table head: small tracked caps, a ribbon-window rule under it. */
+.mantine-Table-th {
+  font-family: var(--app-headings);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+  border-bottom: 2px solid var(--app-line) !important;
+}
+
+.mantine-Table-tr {
+  border-color: var(--app-line-soft);
+}
+
+/* Cards: hairline in day; in night, a quiet depth instead of a line. */
+.mantine-Card-root {
+  border-color: var(--app-line);
+}
+
 [data-mantine-color-scheme='dark'] .mantine-Card-root,
 [data-mantine-color-scheme='dark'] .mantine-Paper-root[data-with-border] {
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.4),
-    0 4px 12px rgba(0, 0, 0, 0.25);
+  border-color: var(--app-line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* Table headers: a touch dimmer than the data, so rows are easier to scan. */
-[data-mantine-color-scheme='dark'] .mantine-Table-th {
-  color: var(--mantine-color-dark-1);
+/* Tabs: the active tab is underlined in brass, like the brass rail of a stair. */
+.mantine-Tabs-list::before {
+  border-color: var(--app-line);
 }
 
-/* Header and sidebar: a hairline divider that is visible but not harsh. */
-[data-mantine-color-scheme='dark'] .mantine-AppShell-header,
-[data-mantine-color-scheme='dark'] .mantine-AppShell-navbar {
-  border-color: var(--mantine-color-dark-5);
+.mantine-Tabs-tab[data-active] {
+  font-weight: 600;
+}
+
+/* Focus ring in the world's colour, offset so it reads on both grounds. */
+:focus-visible {
+  outline-color: var(--mantine-color-brass-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

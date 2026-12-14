@@ -90,7 +90,7 @@ export function ClientsPage() {
                       >
                         <Table.Td fw={500}>{c.name}</Table.Td>
                         <Table.Td>
-                          <Badge variant="light" color={c.client_type === 'company' ? 'violet' : 'blue'}>
+                          <Badge variant="light" color={c.client_type === 'company' ? 'brass' : 'petrol'}>
                             {t(`clientType.${c.client_type}`)}
                           </Badge>
                         </Table.Td>

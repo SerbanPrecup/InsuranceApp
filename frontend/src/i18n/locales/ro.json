@@ -25,7 +25,8 @@
     "currencies": "Valute",
     "fees": "Taxe",
     "riskFactors": "Factori de risc",
-    "reports": "Rapoarte"
+    "reports": "Rapoarte",
+    "menu": "Meniu"
   },
   "common": {
     "save": "Salvează",
@@ -186,7 +187,9 @@
     "hintActive": "Polița este în vigoare.",
     "hintExpired": "Polița a expirat și nu mai poate fi modificată.",
     "hintCancelled": "Polița a fost anulată și nu mai poate fi modificată.",
-    "filterStatus": "Filtrează după status"
+    "filterStatus": "Filtrează după status",
+    "details": "Detalii",
+    "adjustments": "Ajustări (taxe, risc, comision)"
   },
   "wizard": {
     "title": "Poliță nouă",
@@ -203,7 +206,7 @@
     "noClients": "Niciun client găsit.",
     "newClient": "Client nou",
     "pickBuilding": "Alege clădirea care va fi asigurată",
-    "noBuildings": "Clientul nu are clădiri. Adaugă una mai jos.",
+    "noBuildings": "Clientul nu are clădiri încă. Adaug-o pe prima cu „Adaugă o clădire”.",
     "newBuilding": "Adaugă o clădire",
     "selected": "Selectat",
     "pickBroker": "Alege brokerul",
@@ -221,7 +224,8 @@
     "saveDraft": "Salvează ca ciornă",
     "saveActivate": "Salvează și activează",
     "createdDraft": "Polița {{number}} a fost salvată ca ciornă",
-    "createdActive": "Polița {{number}} a fost creată și activată"
+    "createdActive": "Polița {{number}} a fost creată și activată",
+    "stepOf": "Pasul {{n}} din {{total}}"
   },
   "brokers": {
     "title": "Brokeri",
@@ -277,19 +281,26 @@
     "byCounty": "Pe județe",
     "byCity": "Pe orașe",
     "byBroker": "Pe brokeri",
-    "group": "Grup",
     "currency": "Valută",
     "count": "Nr. polițe",
     "total": "Total prime",
-    "totalBase": "Total în valuta de bază",
+    "totalBase": "Total în {{base}}",
     "buildingType": "Tip clădire",
-    "run": "Generează raportul",
     "export": "Export CSV",
     "empty": "Nicio poliță în perioada și cu filtrele alese.",
-    "pickPeriod": "Alege perioada și apasă „Generează raportul”.",
-    "chartTitle": "Total prime în valuta de bază",
+    "pickPeriod": "Alege o perioadă: data de sfârșit trebuie să fie după cea de început.",
+    "chartTitle": "Total prime în {{base}}, pe grup",
     "summaryPolicies": "Polițe",
-    "summaryTotal": "Total (valuta de bază)",
-    "summaryGroups": "Grupuri"
+    "summaryTotal": "Total ({{base}})",
+    "rules": "Sunt incluse polițele care încep și se termină în perioada aleasă. Primele în alte valute sunt convertite în {{base}} la cursul din pagina Valute.",
+    "colCountry": "Țară",
+    "colCounty": "Județ",
+    "colCity": "Oraș",
+    "colBroker": "Broker",
+    "fileName": "raport",
+    "summaryAverage": "Primă medie / poliță ({{base}})"
+  },
+  "facade": {
+    "label": "Calculul primei, desenat ca fațada unei clădiri: parterul e prima de bază, etajele sunt ajustările, acoperișul e prima finală"
   }
 }

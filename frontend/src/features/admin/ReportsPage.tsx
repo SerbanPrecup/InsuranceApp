@@ -1,19 +1,23 @@
-import { Button, Card, Group, Paper, Select, SimpleGrid, Table, Tabs, Text, TextInput } from '@mantine/core'
-import { IconDownload, IconPlayerPlay } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
+import { Box, Button, Card, Group, Select, SimpleGrid, Table, Tabs, Text } from '@mantine/core'
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
+import { IconDownload, IconInfoCircle } from '@tabler/icons-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { currenciesApi, reportsApi, type ReportGroup } from '../../api'
 import { EmptyState, PageHeader, QueryState } from '../../components/common'
+import { DateField } from '../../components/DateField'
+import classes from './ReportsPage.module.css'
 import { addDaysIso, todayIso, useFormat } from '../../lib/format'
 import { BUILDING_TYPES, POLICY_STATUSES, type ReportRow } from '../../types'
 
-const GROUPS: { value: ReportGroup; label: string }[] = [
-  { value: 'country', label: 'reports.byCountry' },
-  { value: 'county', label: 'reports.byCounty' },
-  { value: 'city', label: 'reports.byCity' },
-  { value: 'broker', label: 'reports.byBroker' },
+const GROUPS: { value: ReportGroup; label: string; column: string }[] = [
+  { value: 'country', label: 'reports.byCountry', column: 'reports.colCountry' },
+  { value: 'county', label: 'reports.byCounty', column: 'reports.colCounty' },
+  { value: 'city', label: 'reports.byCity', column: 'reports.colCity' },
+  { value: 'broker', label: 'reports.byBroker', column: 'reports.colBroker' },
 ]
 
 interface Filters {
@@ -25,33 +29,39 @@ interface Filters {
 }
 
 export function ReportsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const fmt = useFormat()
   const [group, setGroup] = useState<ReportGroup>('country')
-  const [draft, setDraft] = useState<Filters>({
+  const [filters, setFilters] = useState<Filters>({
     from: addDaysIso(todayIso(), -365),
     to: addDaysIso(todayIso(), 365),
     status: null,
     currency: null,
     building_type: null,
   })
-  // Filters only apply when the user presses "Generate".
-  const [applied, setApplied] = useState<Filters | null>(null)
+  const narrow = useMediaQuery('(max-width: 48em)')
 
   const currencies = useQuery({ queryKey: ['currencies', 'all-for-reports'], queryFn: () => currenciesApi.list({ page: 1, pageSize: 100 }) })
+  // The base currency is the one with rate 1 (RON in this app).
+  const base = currencies.data?.items.find((c) => Number(c.exchange_rate_to_base) === 1)?.code ?? 'RON'
 
+  // Filters apply as they change (like the Policies page); the debounce avoids a request per click.
+  const validPeriod = !!filters.from && !!filters.to && filters.from <= filters.to
+  const [applied] = useDebouncedValue(filters, 250)
   const report = useQuery({
     queryKey: ['report', group, applied],
     queryFn: () =>
       reportsApi.policies(group, {
-        from: applied!.from,
-        to: applied!.to,
-        status: applied!.status ?? undefined,
-        currency: applied!.currency ?? undefined,
-        buildingType: applied!.building_type ?? undefined,
+        from: applied.from,
+        to: applied.to,
+        status: applied.status ?? undefined,
+        currency: applied.currency ?? undefined,
+        buildingType: applied.building_type ?? undefined,
       }),
-    enabled: !!applied,
+    enabled: !!applied.from && !!applied.to && applied.from <= applied.to,
+    placeholderData: keepPreviousData,
   })
+  const groupColumn = t(GROUPS.find((g) => g.value === group)!.column)
 
   const rows = report.data ?? []
   const totalPolicies = rows.reduce((s, r) => s + r.policy_count, 0)
@@ -67,8 +77,7 @@ export function ReportsPage() {
     }, {}),
   ).sort((a, b) => b.total - a.total)
 
-  const set = (k: keyof Filters) => (v: string | null) => setDraft((d) => ({ ...d, [k]: v }))
-  const validPeriod = !!draft.from && !!draft.to && draft.from <= draft.to
+  const set = (k: keyof Filters) => (v: string | null) => setFilters((d) => ({ ...d, [k]: v }))
 
   return (
     <>
@@ -76,21 +85,26 @@ export function ReportsPage() {
 
       <Card withBorder mb="lg">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
-          <TextInput type="date" label={t('common.from')} required value={draft.from} onChange={(e) => set('from')(e.currentTarget.value)} />
-          <TextInput
-            type="date"
+          <DateField
+            label={t('common.from')}
+            required
+            value={filters.from || null}
+            onChange={(v) => set('from')(v ?? '')}
+            error={!filters.from ? t('errors.required') : null}
+          />
+          <DateField
             label={t('common.to')}
             required
-            value={draft.to}
-            onChange={(e) => set('to')(e.currentTarget.value)}
-            error={draft.from && draft.to && draft.to < draft.from ? t('errors.endAfterStart') : null}
+            value={filters.to || null}
+            onChange={(v) => set('to')(v ?? '')}
+            error={!filters.to ? t('errors.required') : filters.to < filters.from ? t('errors.endAfterStart') : null}
           />
           <Select
             label={t('common.status')}
             placeholder={t('common.all')}
             clearable
             data={POLICY_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
-            value={draft.status}
+            value={filters.status}
             onChange={set('status')}
           />
           <Select
@@ -98,7 +112,7 @@ export function ReportsPage() {
             placeholder={t('common.all')}
             clearable
             data={(currencies.data?.items ?? []).map((c) => ({ value: c.code, label: c.code }))}
-            value={draft.currency}
+            value={filters.currency}
             onChange={set('currency')}
           />
           <Select
@@ -106,14 +120,13 @@ export function ReportsPage() {
             placeholder={t('common.all')}
             clearable
             data={BUILDING_TYPES.map((b) => ({ value: b, label: t(`buildingType.${b}`) }))}
-            value={draft.building_type}
+            value={filters.building_type}
             onChange={set('building_type')}
           />
         </SimpleGrid>
-        <Group justify="flex-end" mt="md">
-          <Button leftSection={<IconPlayerPlay size={16} />} disabled={!validPeriod} onClick={() => setApplied({ ...draft })}>
-            {t('reports.run')}
-          </Button>
+        <Group gap={6} mt="md" wrap="nowrap" align="flex-start" c="dimmed">
+          <IconInfoCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+          <Text size="sm">{t('reports.rules', { base })}</Text>
         </Group>
       </Card>
 
@@ -127,118 +140,142 @@ export function ReportsPage() {
         </Tabs.List>
       </Tabs>
 
-      {!applied ? (
+      {!validPeriod ? (
         <Card withBorder>
           <EmptyState message={t('reports.pickPeriod')} />
         </Card>
       ) : (
         <QueryState isLoading={report.isLoading} error={report.error} onRetry={report.refetch}>
-          {rows.length === 0 ? (
-            <Card withBorder>
-              <EmptyState message={t('reports.empty')} />
-            </Card>
-          ) : (
-            <>
-              <SimpleGrid cols={{ base: 1, sm: 3 }} mb="lg">
-                <Stat label={t('reports.summaryPolicies')} value={String(totalPolicies)} />
-                <Stat label={t('reports.summaryTotal')} value={fmt.money(totalBase)} />
-                <Stat label={t('reports.summaryGroups')} value={String(chartData.length)} />
-              </SimpleGrid>
-
-              <Card withBorder mb="lg">
-                <Text fw={600} mb="md">
-                  {t('reports.chartTitle')}
-                </Text>
-                <div style={{ width: '100%', height: Math.max(220, chartData.length * 36) }}>
-                  <ResponsiveContainer>
-                    <BarChart data={chartData} layout="vertical" margin={{ left: 24, right: 24 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                      <XAxis type="number" stroke="var(--mantine-color-dimmed)" tickFormatter={(v: number) => fmt.money(v)} />
-                      <YAxis type="category" stroke="var(--mantine-color-dimmed)" dataKey="name" width={140} />
-                      <Tooltip
-                        formatter={(v) => fmt.money(Number(v))}
-                        contentStyle={{
-                          background: 'var(--mantine-color-body)',
-                          borderColor: 'var(--mantine-color-default-border)',
-                          color: 'var(--mantine-color-text)',
-                        }}
-                        cursor={{ fill: 'var(--mantine-color-default-hover)' }}
-                      />
-                      <Bar dataKey="total" name={t('reports.totalBase')} fill="var(--mantine-color-blue-6)" radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </Card>
-
+          <Box
+            aria-busy={report.isFetching}
+            style={{ opacity: report.isPlaceholderData ? 0.6 : 1, transition: 'opacity 150ms ease-out' }}
+          >
+            {rows.length === 0 ? (
               <Card withBorder>
-                <Group justify="flex-end" mb="sm">
-                  <Button variant="light" leftSection={<IconDownload size={16} />} onClick={() => exportCsv(rows, group, t)}>
-                    {t('reports.export')}
-                  </Button>
-                </Group>
-                <Table.ScrollContainer minWidth={640}>
-                  <Table striped verticalSpacing="sm">
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>{t('reports.group')}</Table.Th>
-                        <Table.Th>{t('reports.currency')}</Table.Th>
-                        <Table.Th ta="right">{t('reports.count')}</Table.Th>
-                        <Table.Th ta="right">{t('reports.total')}</Table.Th>
-                        <Table.Th ta="right">{t('reports.totalBase')}</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {rows.map((r) => (
-                        <Table.Tr key={`${r.group_key}-${r.currency}`}>
-                          <Table.Td fw={500}>{r.group_name}</Table.Td>
-                          <Table.Td>{r.currency}</Table.Td>
-                          <Table.Td ta="right">{r.policy_count}</Table.Td>
-                          <Table.Td ta="right">{fmt.money(r.total_final_premium, r.currency)}</Table.Td>
-                          <Table.Td ta="right" fw={600}>
-                            {fmt.money(r.total_final_premium_in_base_currency)}
-                          </Table.Td>
-                        </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
-                </Table.ScrollContainer>
+                <EmptyState message={t('reports.empty')} />
               </Card>
-            </>
-          )}
+            ) : (
+              <>
+                <Card mb="lg" p={0} className={classes.band}>
+                  <div className={classes.bay} data-lead>
+                    <span>{t('reports.summaryTotal', { base })}</span>
+                    <strong>{fmt.money(totalBase, base)}</strong>
+                  </div>
+                  <div className={classes.bay}>
+                    <span>{t('reports.summaryPolicies')}</span>
+                    <strong>{totalPolicies}</strong>
+                  </div>
+                  <div className={classes.bay}>
+                    <span>{t('reports.summaryAverage', { base })}</span>
+                    <strong>{fmt.money(totalPolicies ? totalBase / totalPolicies : 0, base)}</strong>
+                  </div>
+                </Card>
+
+                <Card withBorder mb="lg">
+                  <Text fw={600} mb="md">
+                    {t('reports.chartTitle', { base })}
+                  </Text>
+                  <div style={{ width: '100%', height: Math.max(220, chartData.length * 36) }}>
+                    <ResponsiveContainer>
+                      <BarChart data={chartData} layout="vertical" margin={{ left: narrow ? 0 : 24, right: narrow ? 8 : 24 }}>
+                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--mantine-color-default-border)" />
+                        <XAxis
+                          type="number"
+                          stroke="var(--mantine-color-dimmed)"
+                          tickFormatter={(v: number) => fmt.compact(v)}
+                        />
+                        <YAxis type="category" stroke="var(--mantine-color-dimmed)" dataKey="name" width={narrow ? 96 : 180} />
+                        <Tooltip
+                          formatter={(v) => fmt.money(Number(v), base)}
+                          contentStyle={{
+                            background: 'var(--mantine-color-body)',
+                            borderColor: 'var(--mantine-color-default-border)',
+                            color: 'var(--mantine-color-text)',
+                          }}
+                          cursor={{ fill: 'var(--mantine-color-default-hover)' }}
+                        />
+                        <Bar dataKey="total" name={t('reports.totalBase', { base })} fill="var(--mantine-primary-color-filled)" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </Card>
+
+                <Card withBorder>
+                  <Group justify="flex-end" mb="sm">
+                    <Button variant="light" leftSection={<IconDownload size={16} />} onClick={() => exportCsv(rows, { group, groupColumn, base, from: applied.from, to: applied.to, lang: i18n.language }, t)}>
+                      {t('reports.export')}
+                    </Button>
+                  </Group>
+                  <Table.ScrollContainer minWidth={640}>
+                    <Table striped verticalSpacing="sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>{groupColumn}</Table.Th>
+                          <Table.Th>{t('reports.currency')}</Table.Th>
+                          <Table.Th ta="right">{t('reports.count')}</Table.Th>
+                          <Table.Th ta="right">{t('reports.total')}</Table.Th>
+                          <Table.Th ta="right">{t('reports.totalBase', { base })}</Table.Th>
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {rows.map((r) => (
+                          <Table.Tr key={`${r.group_key}-${r.currency}`}>
+                            <Table.Td fw={500}>{r.group_name}</Table.Td>
+                            <Table.Td>{r.currency}</Table.Td>
+                            <Table.Td ta="right">{r.policy_count}</Table.Td>
+                            <Table.Td ta="right">{fmt.money(r.total_final_premium, r.currency)}</Table.Td>
+                            <Table.Td ta="right" fw={600}>
+                              {fmt.money(r.total_final_premium_in_base_currency, base)}
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
+                </Card>
+              </>
+            )}
+          </Box>
         </QueryState>
       )}
     </>
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <Paper withBorder p="md" radius="md">
-      <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
-        {label}
-      </Text>
-      <Text size="xl" fw={700} mt={4}>
-        {value}
-      </Text>
-    </Paper>
-  )
+
+interface CsvMeta {
+  group: ReportGroup
+  groupColumn: string
+  base: string
+  from: string
+  to: string
+  lang: string
 }
 
-function exportCsv(rows: ReportRow[], group: ReportGroup, t: (k: string) => string) {
-  const header = [t('reports.group'), t('reports.currency'), t('reports.count'), t('reports.total'), t('reports.totalBase')]
+function exportCsv(rows: ReportRow[], meta: CsvMeta, t: TFunction) {
+  // Romanian Excel expects ";" between columns and "," as the decimal mark.
+  const ro = meta.lang === 'ro'
+  const sep = ro ? ';' : ','
+  const num = (v: string | number) => {
+    const fixed = Number(v).toFixed(2)
+    return ro ? fixed.replace('.', ',') : fixed
+  }
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
+  const header = [meta.groupColumn, t('reports.currency'), t('reports.count'), t('reports.total'), t('reports.totalBase', { base: meta.base })]
   const lines = [
-    header.map(esc).join(','),
+    header.map(esc).join(sep),
     ...rows.map((r) =>
-      [r.group_name, r.currency, r.policy_count, r.total_final_premium, r.total_final_premium_in_base_currency].map(esc).join(','),
+      [esc(r.group_name), esc(r.currency), r.policy_count, num(r.total_final_premium), num(r.total_final_premium_in_base_currency)].join(sep),
     ),
   ]
   // BOM so Excel opens Romanian diacritics correctly.
-  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `report-${group}-${todayIso()}.csv`
+  a.download = `${t('reports.fileName')}-${meta.group}-${meta.from}_${meta.to}.csv`
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }

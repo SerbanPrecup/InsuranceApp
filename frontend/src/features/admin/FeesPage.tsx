@@ -7,6 +7,7 @@ import { fromPercentInput, toPercentInput, useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import { FEE_TYPES, type FeeConfiguration, type FeeType } from '../../types'
 import { FormActions } from '../../components/common'
+import { DateField } from '../../components/DateField'
 import { CrudPage } from './CrudPage'
 
 export function FeesPage() {
@@ -94,8 +95,20 @@ function FeeForm({ fee, done }: { fee: FeeConfiguration | null; done: () => void
           {...form.getInputProps('percentage')}
         />
         <SimpleGrid cols={2}>
-          <TextInput type="date" label={t('fees.effectiveFrom')} {...form.getInputProps('effective_from')} />
-          <TextInput type="date" label={t('fees.effectiveTo')} {...form.getInputProps('effective_to')} />
+          <DateField
+            label={t('fees.effectiveFrom')}
+            clearable
+            value={form.values.effective_from || null}
+            onChange={(v) => form.setFieldValue('effective_from', v ?? '')}
+            error={form.errors.effective_from}
+          />
+          <DateField
+            label={t('fees.effectiveTo')}
+            clearable
+            value={form.values.effective_to || null}
+            onChange={(v) => form.setFieldValue('effective_to', v ?? '')}
+            error={form.errors.effective_to}
+          />
         </SimpleGrid>
         <FormActions loading={save.isPending} onCancel={done} />
       </Stack>

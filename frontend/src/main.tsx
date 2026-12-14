@@ -1,5 +1,7 @@
 import '@mantine/core/styles.css'
+import '@mantine/dates/styles.css'
 import '@mantine/notifications/styles.css'
+import './fonts.css'
 import './theme.css'
 import './i18n'
 

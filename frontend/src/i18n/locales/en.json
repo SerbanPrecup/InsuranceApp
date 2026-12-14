@@ -25,7 +25,8 @@
     "currencies": "Currencies",
     "fees": "Fees",
     "riskFactors": "Risk factors",
-    "reports": "Reports"
+    "reports": "Reports",
+    "menu": "Menu"
   },
   "common": {
     "save": "Save",
@@ -186,7 +187,9 @@
     "hintActive": "This policy is in force.",
     "hintExpired": "This policy has expired and can no longer be changed.",
     "hintCancelled": "This policy was cancelled and can no longer be changed.",
-    "filterStatus": "Filter by status"
+    "filterStatus": "Filter by status",
+    "details": "Details",
+    "adjustments": "Adjustments (fees, risk, commission)"
   },
   "wizard": {
     "title": "New policy",
@@ -203,7 +206,7 @@
     "noClients": "No clients found.",
     "newClient": "New client",
     "pickBuilding": "Choose the building to insure",
-    "noBuildings": "This client has no buildings. Add one below.",
+    "noBuildings": "This client has no buildings yet. Add the first one with “Add a building”.",
     "newBuilding": "Add a building",
     "selected": "Selected",
     "pickBroker": "Choose the broker",
@@ -221,7 +224,8 @@
     "saveDraft": "Save as draft",
     "saveActivate": "Save and activate",
     "createdDraft": "Policy {{number}} saved as draft",
-    "createdActive": "Policy {{number}} created and activated"
+    "createdActive": "Policy {{number}} created and activated",
+    "stepOf": "Step {{n}} of {{total}}"
   },
   "brokers": {
     "title": "Brokers",
@@ -277,19 +281,26 @@
     "byCounty": "By county",
     "byCity": "By city",
     "byBroker": "By broker",
-    "group": "Group",
     "currency": "Currency",
     "count": "Policies",
     "total": "Total premium",
-    "totalBase": "Total in base currency",
+    "totalBase": "Total in {{base}}",
     "buildingType": "Building type",
-    "run": "Generate report",
     "export": "Export CSV",
     "empty": "No policies in the selected period and filters.",
-    "pickPeriod": "Choose a period and press “Generate report”.",
-    "chartTitle": "Total premium in base currency",
+    "pickPeriod": "Choose a period: the end date must be after the start date.",
+    "chartTitle": "Total premium in {{base}}, by group",
     "summaryPolicies": "Policies",
-    "summaryTotal": "Total (base currency)",
-    "summaryGroups": "Groups"
+    "summaryTotal": "Total ({{base}})",
+    "rules": "Includes policies that start and end within the chosen period. Premiums in other currencies are converted to {{base}} at the rates on the Currencies page.",
+    "colCountry": "Country",
+    "colCounty": "County",
+    "colCity": "City",
+    "colBroker": "Broker",
+    "fileName": "report",
+    "summaryAverage": "Average premium / policy ({{base}})"
+  },
+  "facade": {
+    "label": "Premium calculation drawn as a building elevation: the ground floor is the base premium, each storey an adjustment, the roof the final premium"
   }
 }

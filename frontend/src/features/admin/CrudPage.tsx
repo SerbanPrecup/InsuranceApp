@@ -108,7 +108,7 @@ export function CrudPage<T extends { id: number }>({
                   </Table.Thead>
                   <Table.Tbody>
                     {data?.items.map((row) => (
-                      <Table.Tr key={row.id} style={{ opacity: isActive(row) ? 1 : 0.6 }}>
+                      <Table.Tr key={row.id} c={isActive(row) ? undefined : 'dimmed'}>
                         {columns.map((c) => (
                           <Table.Td key={c.header} ta={c.align}>
                             {c.render(row)}
@@ -121,7 +121,6 @@ export function CrudPage<T extends { id: number }>({
                               label={isActive(row) ? t('common.active') : t('common.inactive')}
                               disabled={toggle.isPending && toggle.variables?.id === row.id}
                               onChange={() => toggle.mutate(row)}
-                              color="green"
                             />
                           </Tooltip>
                         </Table.Td>

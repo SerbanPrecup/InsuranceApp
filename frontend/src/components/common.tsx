@@ -5,13 +5,29 @@ import { useTranslation } from 'react-i18next'
 import { errorMessage } from '../lib/errors'
 import type { PolicyStatus } from '../types'
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  action,
+  badge,
+}: {
+  title: string
+  subtitle?: ReactNode
+  action?: ReactNode
+  /** Shown next to the title, e.g. a status. */
+  badge?: ReactNode
+}) {
   return (
-    <Group justify="space-between" align="flex-end" mb="lg" wrap="wrap">
-      <div>
-        <Title order={2}>{title}</Title>
+    <Group justify="space-between" align="flex-end" mb={28} gap="md" wrap="wrap">
+      <div style={{ minWidth: 0 }}>
+        <Group gap="sm" wrap="wrap" align="center">
+          <Title order={1} fz={{ base: 28, sm: 36 }}>
+            {title}
+          </Title>
+          {badge}
+        </Group>
         {subtitle && (
-          <Text c="dimmed" size="sm" mt={4}>
+          <Text c="dimmed" mt={6}>
             {subtitle}
           </Text>
         )}
@@ -23,29 +39,47 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 
 const STATUS_COLORS: Record<PolicyStatus, string> = {
   draft: 'gray',
-  active: 'green',
+  active: 'petrol',
   cancelled: 'red',
-  expired: 'orange',
+  expired: 'brass',
 }
 
 export function StatusBadge({ status }: { status: PolicyStatus }) {
   const { t } = useTranslation()
   return (
-    <Badge color={STATUS_COLORS[status]} variant="light" size="md">
+    <Badge color={STATUS_COLORS[status]} variant="light" size="md" leftSection={<StatusDot status={status} />}>
       {t(`status.${status}`)}
     </Badge>
   )
 }
 
 
+function StatusDot({ status }: { status: PolicyStatus }) {
+  return (
+    <span
+      aria-hidden
+      style={{
+        display: 'block',
+        width: 7,
+        height: 7,
+        borderRadius: 7,
+        background: status === 'draft' ? 'transparent' : 'currentColor',
+        border: '1.5px solid currentColor',
+      }}
+    />
+  )
+}
+
 export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
   return (
     <Center py={48}>
       <Stack align="center" gap="sm">
-        <ThemeIcon size={56} radius="xl" variant="light" color="gray">
-          <IconInbox size={30} />
+        <ThemeIcon size={52} radius="xl" variant="light" color="petrol">
+          <IconInbox size={26} stroke={1.6} />
         </ThemeIcon>
-        <Text c="dimmed">{message}</Text>
+        <Text c="dimmed" ta="center" maw={420} style={{ textWrap: 'balance' }}>
+          {message}
+        </Text>
         {action}
       </Stack>
     </Center>
@@ -91,10 +125,10 @@ export function QueryState({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600} ff="var(--app-headings)" style={{ letterSpacing: '0.08em' }}>
         {label}
       </Text>
-      <Text size="sm" mt={2}>
+      <Text mt={4}>
         {children || '—'}
       </Text>
     </div>

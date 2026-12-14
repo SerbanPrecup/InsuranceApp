@@ -4,7 +4,6 @@ import {
   Breadcrumbs,
   Button,
   Card,
-  Divider,
   Grid,
   Group,
   Modal,
@@ -31,11 +30,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { policiesApi } from '../../api'
 import { Field, PageHeader, QueryState, StatusBadge } from '../../components/common'
+import { PremiumFacade } from '../../components/PremiumFacade'
 import { useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import type { PolicyDetail, PolicyStatus } from '../../types'
 
-const HINT_COLOR: Record<PolicyStatus, string> = { draft: 'gray', active: 'green', expired: 'orange', cancelled: 'red' }
+const HINT_COLOR: Record<PolicyStatus, string> = { draft: 'gray', active: 'petrol', expired: 'brass', cancelled: 'red' }
 
 export function PolicyDetailPage() {
   const { t } = useTranslation()
@@ -95,11 +95,12 @@ export function PolicyDetailPage() {
           <>
             <PageHeader
               title={policy.policy_number}
-              subtitle={policy.client.name}
+              badge={<StatusBadge status={policy.status} />}
+              subtitle={`${policy.client.name} · ${policy.building.street} ${policy.building.number} · ${t(`buildingType.${policy.building.building_type}`)}`}
               action={
                 <Group>
                   {policy.status === 'draft' && (
-                    <Button color="green" leftSection={<IconPlayerPlay size={18} />} onClick={activateModal.open}>
+                    <Button leftSection={<IconPlayerPlay size={18} />} onClick={activateModal.open}>
                       {t('policies.activate')}
                     </Button>
                   )}
@@ -112,68 +113,72 @@ export function PolicyDetailPage() {
               }
             />
 
-            <Alert
-              color={HINT_COLOR[policy.status]}
-              icon={<IconInfoCircle />}
-              mb="lg"
-              title={<StatusBadge status={policy.status} />}
-            >
+            <Alert color={HINT_COLOR[policy.status]} variant="light" radius="md" icon={<IconInfoCircle />} mb="xl">
               {t(`policies.hint${policy.status[0].toUpperCase()}${policy.status.slice(1)}`)}
             </Alert>
 
             <Grid gap="lg">
-              <Grid.Col span={{ base: 12, md: 8 }}>
-                <Stack>
-                  <Card withBorder>
-                    <Group justify="space-between" align="flex-start">
-                      <div>
-                        <Text size="sm" c="dimmed">
-                          {t('policies.finalPremium')}
-                        </Text>
-                        <Title order={2}>{fmt.money(policy.final_premium, policy.currency.code)}</Title>
-                      </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <Text size="sm" c="dimmed">
-                          {t('policies.basePremium')}
-                        </Text>
-                        <Text fw={500}>{fmt.money(policy.base_premium, policy.currency.code)}</Text>
-                      </div>
-                    </Group>
-                    <Divider my="md" />
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                      <Field label={t('policies.period')}>
-                        {fmt.date(policy.start_date)} – {fmt.date(policy.end_date)}
-                      </Field>
-                      <Field label={t('policies.currency')}>
-                        {policy.currency.code} · {policy.currency.name}
-                      </Field>
+              <Grid.Col span={{ base: 12, lg: 7 }}>
+                <Stack gap="lg">
+                  <Card padding="xl">
+                    <Title order={2} fz={20} mb="lg">
+                      {t('wizard.calculation')}
+                    </Title>
+                    <PremiumFacade
+                      base={Number(policy.base_premium)}
+                      final={Number(policy.final_premium)}
+                      currency={policy.currency.code}
+                      rateToBase={Number(policy.currency.exchange_rate_to_base)}
+                      floors={[
+                        {
+                          label: t('policies.adjustments'),
+                          fraction: Number(policy.final_premium) / Number(policy.base_premium) - 1,
+                        },
+                      ]}
+                    />
+                  </Card>
+
+                  <Card padding="xl">
+                    <Title order={2} fz={20} mb="lg">
+                      {t('policies.timeline')}
+                    </Title>
+                    <PolicyTimeline policy={policy} />
+                  </Card>
+                </Stack>
+              </Grid.Col>
+
+              <Grid.Col span={{ base: 12, lg: 5 }}>
+                <Stack gap="lg">
+                  <Card padding="xl">
+                    <Title order={2} fz={20} mb="lg">
+                      {t('policies.details')}
+                    </Title>
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg" verticalSpacing="lg">
                       <Field label={t('policies.client')}>
                         <Anchor component={Link} to={`/broker/clients/${policy.client.id}`}>
                           {policy.client.name}
                         </Anchor>
                       </Field>
-                      <Field label={t('policies.building')}>
-                        {policy.building.street} {policy.building.number} ·{' '}
-                        {t(`buildingType.${policy.building.building_type}`)}
+                      <Field label={t('policies.period')}>
+                        {fmt.date(policy.start_date)} – {fmt.date(policy.end_date)}
                       </Field>
+                      <Field label={t('policies.building')}>
+                        {policy.building.street} {policy.building.number}
+                      </Field>
+                      <Field label={t('buildings.insuredValue')}>{fmt.money(policy.building.insured_value)}</Field>
                       <Field label={t('policies.broker')}>
                         {policy.broker.name} ({policy.broker.broker_code})
+                      </Field>
+                      <Field label={t('policies.currency')}>
+                        {policy.currency.code} · {policy.currency.name}
                       </Field>
                       {policy.cancellation_reason && (
                         <Field label={t('policies.cancellationReason')}>{policy.cancellation_reason}</Field>
                       )}
                     </SimpleGrid>
                   </Card>
-                </Stack>
-              </Grid.Col>
 
-              <Grid.Col span={{ base: 12, md: 4 }}>
-                <Card withBorder>
-                  <Text fw={600} mb="md">
-                    {t('policies.timeline')}
-                  </Text>
-                  <PolicyTimeline policy={policy} />
-                </Card>
+                </Stack>
               </Grid.Col>
             </Grid>
 
@@ -183,7 +188,7 @@ export function PolicyDetailPage() {
                 <Button variant="default" onClick={activateModal.close}>
                   {t('common.cancel')}
                 </Button>
-                <Button color="green" loading={activate.isPending} onClick={() => activate.mutate()}>
+                <Button loading={activate.isPending} onClick={() => activate.mutate()}>
                   {t('common.confirm')}
                 </Button>
               </Group>

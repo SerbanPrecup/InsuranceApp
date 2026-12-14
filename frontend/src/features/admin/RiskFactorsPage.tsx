@@ -90,7 +90,7 @@ export function RiskFactorsPage() {
           header: t('riskFactors.adjustment'),
           align: 'right',
           render: (r) => (
-            <Text span c={Number(r.adjustment_percentage) > 0 ? 'red' : 'green'} fw={600}>
+            <Text span c={Number(r.adjustment_percentage) > 0 ? 'red' : 'petrol'} fw={600}>
               {fmt.percent(r.adjustment_percentage, true)}
             </Text>
           ),
