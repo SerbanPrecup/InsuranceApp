@@ -9,12 +9,25 @@ from app.models import CityModel, CountryModel, CountyModel
 
 DATA = {
     "Romania": {
-        "Cluj": ["Cluj-Napoca", "Turda"],
+        "Cluj": ["Cluj-Napoca", "Turda", "Dej"],
         "Bihor": ["Oradea", "Salonta"],
+        "Bucuresti": ["Bucuresti"],
+        "Timis": ["Timisoara", "Lugoj"],
+        "Iasi": ["Iasi", "Pascani"],
+        "Brasov": ["Brasov", "Fagaras"],
+        "Constanta": ["Constanta", "Mangalia"],
     },
     "Netherlands": {
         "Noord-Holland": ["Amsterdam", "Haarlem"],
         "Zuid-Holland": ["Rotterdam", "Den Haag"],
+    },
+    "Germany": {
+        "Bayern": ["Munchen", "Nurnberg"],
+        "Berlin": ["Berlin"],
+    },
+    "Italy": {
+        "Lombardia": ["Milano", "Bergamo"],
+        "Lazio": ["Roma"],
     },
 }
 

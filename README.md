@@ -1,8 +1,8 @@
-# InsuranceApp Backend
+# InsuranceApp
 
-Backend service for a Romanian insurance company that manages building insurance policies. The project is developed incrementally, following an API-first approach and clean architecture principles.
+Application for a Romanian insurance company that manages building insurance policies: a Flask REST API (`app/`) and a React web interface (`frontend/`). The project is developed incrementally, following an API-first approach and clean architecture principles.
 
-This README reflects the functionality implemented up to **Sprint 3**.
+This README reflects the functionality implemented up to **Sprint 4** (web interface).
 
 ---
 
@@ -21,7 +21,20 @@ The system serves two main user groups:
 * Manage brokers (activate/deactivate)
 * Access aggregated reports
 
-The backend exposes a REST API designed to be easy to extend, test, and maintain.
+The backend exposes a REST API designed to be easy to extend, test, and maintain. The web interface uses this API for both user groups.
+
+---
+
+## Project Structure
+
+```
+app/            Flask application (models, repositories, services, schemas, routes)
+migrations/     Alembic / Flask-Migrate database migrations
+scripts/        Seed scripts (geography)
+tests/          Unit and integration tests (pytest)
+frontend/       React + TypeScript web interface (Vite)
+run.py, wsgi.py Application entry points
+```
 
 ---
 
@@ -106,6 +119,26 @@ New functionality added:
 
 ---
 
+### Sprint 4 - Web Interface
+
+New functionality added:
+
+**Frontend** (see [Web Interface](#web-interface-frontend))
+
+* React single-page app for brokers and administrators
+* Romanian / English, day / night theme
+* 4-step "New policy" wizard with live premium breakdown
+* Admin pages for metadata, brokers and reports (chart + CSV export)
+
+**Backend support**
+
+* `POST /api/brokers/policies/preview`: premium calculation without saving, with breakdown
+  (fee, risk and broker percentages)
+* `GET /api/brokers/counties/{id}` and `GET /api/brokers/cities/{id}` (with parent county / country)
+* CORS on `/api/*` (Flask-Cors), exposing the pagination headers; origins set via `CORS_ORIGINS`
+
+---
+
 ## Key Features
 
 * RESTful API using Flask + Flask-Smorest
@@ -124,14 +157,23 @@ New functionality added:
 
 ## Tech Stack
 
+**Backend**
+
 * Python 3.11+
 * Flask
 * Flask-Smorest
+* Flask-Cors
 * SQLAlchemy
 * Flask-Migrate
 * Marshmallow
 * PostgreSQL
 * Pytest
+
+**Frontend**
+
+* Vite, React, TypeScript
+* Mantine UI, TanStack Query, React Router
+* react-i18next, Recharts, dayjs
 
 ---
 
@@ -139,6 +181,7 @@ New functionality added:
 
 * Python 3.11+
 * Pip
+* Node.js 20+ and npm (for the web interface)
 * Docker (optional, for local PostgreSQL)
 
 ---
@@ -207,6 +250,17 @@ Seed initial geography data:
 python -m scripts.seed_geography
 ```
 
+Optionally, add demo data so the web interface and reports have more to show:
+
+```
+python -m scripts.seed_demo
+```
+
+It also seeds geography and adds currencies (RON, EUR, USD, GBP, CHF inactive), fees, risk factors,
+6 brokers, about 40 clients with 70 buildings in Romania, the Netherlands, Germany and Italy, and 160
+policies from 2024 to 2027 in every status (draft, active, expired, cancelled). It only adds rows:
+existing data is left unchanged and running it again skips what already exists.
+
 ---
 
 ## Run the Application
@@ -228,13 +282,17 @@ http://localhost:5000
 A React + TypeScript single-page app for brokers and administrators lives in `frontend/`.
 
 * **Stack:** Vite, React, TypeScript, Mantine UI, TanStack Query, React Router, react-i18next, Recharts
-* **Languages:** Romanian / English, switched with the flag buttons in the header (choice is remembered)
+* **Languages:** Romanian / English, switched with the flag buttons in the header (choice is remembered);
+  dates and amounts are formatted per language
+* **Theme:** day / night switch in the header (night mode uses a palette checked for WCAG AA contrast)
 * **Roles:** switch between *Broker* and *Administrator* in the header (the API has no authentication yet)
-* **Broker:** clients (search, create, edit), buildings, policies list with filters, policy detail with
-  activate / cancel, and a 4-step **New policy** wizard that shows the final premium before saving
+* **Broker:** clients (search by name or CNP/CUI, create, edit), client detail with buildings and policies,
+  cascading country / county / city selection, policies list with status and date filters, policy detail
+  with timeline and activate / cancel (with reason), and a 4-step **New policy** wizard that shows the final premium before saving
   (via `POST /api/brokers/policies/preview`)
 * **Admin:** brokers, currencies, fees, risk factors (activate / deactivate with a switch) and reports
-  (table + chart + CSV export)
+  (filters, table, totals, chart and CSV export)
+* **Errors:** API validation errors are shown next to the related form fields or as notifications
 
 Run it (Node.js 20+), with the Flask API running on port 5000:
 
@@ -248,11 +306,25 @@ Open http://localhost:5173. In development, Vite proxies `/api` to `http://local
 (set `API_URL` to use another backend). The Flask API also allows CORS from the origins in
 `CORS_ORIGINS` (default `http://localhost:5173`, comma-separated).
 
-Build for production: `npm run build` (output in `frontend/dist/`).
+Other scripts:
+
+* `npm run build` - type-check and build for production (output in `frontend/dist/`)
+* `npm run preview` - serve the production build locally
+* `npm run lint` - lint with oxlint
 
 ---
 
 ## API Endpoints (High-Level)
+
+Interactive API documentation (Swagger UI, generated by Flask-Smorest): http://localhost:5000/swagger-ui
+
+### Broker - Geography
+
+* GET `/api/brokers/countries`
+* GET `/api/brokers/countries/{countryId}/counties`
+* GET `/api/brokers/counties/{countyId}/cities`
+* GET `/api/brokers/counties/{id}` (county with its country)
+* GET `/api/brokers/cities/{id}` (city with its county and country)
 
 ### Broker - Clients
 
@@ -279,9 +351,14 @@ Build for production: `npm run build` (output in `frontend/dist/`).
 
 ### Admin - Metadata
 
-* GET / POST / PUT `/api/admin/currencies`
-* GET / POST / PUT `/api/admin/fees`
-* GET / POST / PUT `/api/admin/risk-factors`
+* GET / POST `/api/admin/currencies`, PUT `/api/admin/currencies/{id}`
+* GET `/api/admin/currencies/active`
+* POST `/api/admin/currencies/{id}/activate` / `deactivate`
+* GET / POST `/api/admin/fees`, PUT `/api/admin/fees/{id}`
+* GET `/api/admin/fees/active`
+* POST `/api/admin/fees/{id}/activate` / `deactivate`
+* GET / POST `/api/admin/risk-factors`, PUT `/api/admin/risk-factors/{id}`
+* POST `/api/admin/risk-factors/{id}/activate` / `deactivate`
 
 ### Admin - Brokers
 
@@ -326,7 +403,7 @@ pytest --cov=app
 * Unit tests validate business logic and services
 * Integration tests validate API flows and persistence
 * Tests use an isolated test database (SQLite or test PostgreSQL)
-* Includes report integration tests and expiration-sync tests
+* Includes report integration tests, expiration-sync tests and policy preview tests
 
 ---
 
