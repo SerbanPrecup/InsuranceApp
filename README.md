@@ -2,7 +2,7 @@
 
 Application for a Romanian insurance company that manages building insurance policies: a Flask REST API (`app/`) and a React web interface (`frontend/`). The project is developed incrementally, following an API-first approach and clean architecture principles.
 
-This README reflects the functionality implemented up to **Sprint 4** (web interface).
+This README reflects the functionality implemented up to **Sprint 4** (web interface), including the later UI redesign.
 
 ---
 
@@ -105,7 +105,7 @@ New functionality added:
 * All reports grouped by Currency as second key
 * Filters for status, currency, date range, and building type
 * Report row includes:
-  * Group key and name
+  * Group key and name (broker reports show the broker's name and code, e.g. `Ionescu Asigurari SRL (BRK-DEMO-01)`)
   * Policy count
   * Total final premium
   * Total final premium in base currency
@@ -128,6 +128,8 @@ New functionality added:
 * Romanian / English, day / night theme
 * 4-step "New policy" wizard with live premium breakdown
 * Admin pages for metadata, brokers and reports (chart + CSV export)
+* Redesigned UI ("Bucharest interwar modernism"): petrol side rail, brass accent, Jost + Inter fonts,
+  and the premium drawn as a building facade
 
 **Backend support**
 
@@ -255,6 +257,7 @@ Optionally, add demo data so the web interface and reports have more to show:
 python -m scripts.seed_demo
 ```
 
+Place names are Romanian, with diacritics (București, Timișoara, Iași, Țările de Jos, München).
 It also seeds geography and adds currencies (RON, EUR, USD, GBP, CHF inactive), fees, risk factors,
 6 brokers, about 40 clients with 70 buildings in Romania, the Netherlands, Germany and Italy, and 160
 policies from 2024 to 2027 in every status (draft, active, expired, cancelled). It only adds rows:
@@ -280,18 +283,42 @@ http://localhost:5000
 
 A React + TypeScript single-page app for brokers and administrators lives in `frontend/`.
 
-* **Stack:** Vite, React, TypeScript, Mantine UI, TanStack Query, React Router, react-i18next, Recharts
-* **Languages:** Romanian / English, switched with the flag buttons in the header (choice is remembered);
-  dates and amounts are formatted per language
-* **Theme:** day / night switch in the header (night mode uses a palette checked for WCAG AA contrast)
-* **Roles:** switch between *Broker* and *Administrator* in the header (the API has no authentication yet)
+* **Stack:** Vite, React, TypeScript, Mantine UI (with date pickers), TanStack Query, React Router,
+  react-i18next, Recharts
+* **Look:** "Bucharest interwar modernism": a petrol-green side rail, a single brass accent, Jost for
+  headings and Inter for text (both self-hosted). The fonts and colours are defined in `src/theme.ts`,
+  `src/theme.css` and `src/fonts.css`
+* **Languages:** Romanian (default) / English, switched with the flag buttons at the bottom of the side rail
+  (the choice is remembered). Dates, amounts, number inputs and the CSV export follow the chosen language
+* **Theme:** day / night switch at the bottom of the side rail (both modes checked for WCAG AA contrast)
+* **Roles:** switch between *Broker* and *Administrator* at the top of the side rail (the API has no
+  authentication yet)
+* **Phones:** the side rail becomes a menu behind a burger button, and the wizard shows a compact stepper
 * **Broker:** clients (search by name or CNP/CUI, create, edit), client detail with buildings and policies,
   cascading country / county / city selection, policies list with status and date filters, policy detail
-  with timeline and activate / cancel (with reason), and a 4-step **New policy** wizard that shows the final premium before saving
-  (via `POST /api/brokers/policies/preview`)
+  with timeline and activate / cancel (with reason), and a 4-step **New policy** wizard that shows the
+  final premium before saving (via `POST /api/brokers/policies/preview`)
+* **Premium facade:** on the wizard summary and the policy detail, the premium is drawn as a building:
+  the base premium is the ground floor, each fee / risk / commission adjustment is a storey (dashed when it
+  lowers the price) and the final premium is the roof, with the formula and the RON equivalent underneath
 * **Admin:** brokers, currencies, fees, risk factors (activate / deactivate with a switch) and reports
-  (filters, table, totals, chart and CSV export)
+  (filters applied as you type, summary with total / policy count / average premium, chart, table and
+  CSV export with `;` separators and comma decimals in Romanian)
 * **Errors:** API validation errors are shown next to the related form fields or as notifications
+* **Loading:** each page is loaded on first visit, so heavy libraries (Recharts, date pickers) stay out
+  of the initial download
+
+Source layout (`frontend/src/`):
+
+```
+api/          HTTP client and typed API calls
+assets/       Self-hosted fonts
+components/   App layout, shared UI (page header, status badge, premium facade, date / percent inputs)
+features/     Pages: broker/ (clients, policies, wizard) and admin/ (metadata, brokers, reports)
+i18n/         Romanian and English translations
+lib/          Formatting, form helpers, validators, save / error handling hooks
+types/        Types matching the API responses
+```
 
 Run it (Node.js 20+), with the Flask API running on port 5000:
 
