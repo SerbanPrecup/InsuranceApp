@@ -176,6 +176,7 @@ def test_admin_reports_by_broker_basic(client, db_session):
 
     assert row is not None
     assert row["policy_count"] >= 1
+    assert row["group_name"] == "Report Broker (REP-BRK-02)"
 
 
 def test_admin_reports_by_city_with_filters(client, db_session):

@@ -88,14 +88,14 @@ FEES = [
 
 # level, reference (name for geography, value for building type), %, active
 RISK_FACTORS = [
-    (RiskFactorLevel.country, "Romania", D("0.0300"), True),
-    (RiskFactorLevel.country, "Netherlands", D("0.0500"), True),
-    (RiskFactorLevel.country, "Italy", D("0.0400"), True),
-    (RiskFactorLevel.county, "Constanta", D("0.0400"), True),
+    (RiskFactorLevel.country, "România", D("0.0300"), True),
+    (RiskFactorLevel.country, "Țările de Jos", D("0.0500"), True),
+    (RiskFactorLevel.country, "Italia", D("0.0400"), True),
+    (RiskFactorLevel.county, "Constanța", D("0.0400"), True),
     (RiskFactorLevel.county, "Zuid-Holland", D("0.0300"), True),
-    (RiskFactorLevel.city, "Bucuresti", D("0.0600"), True),
+    (RiskFactorLevel.city, "București", D("0.0600"), True),
     (RiskFactorLevel.city, "Roma", D("0.0250"), True),
-    (RiskFactorLevel.city, "Iasi", D("-0.0100"), True),
+    (RiskFactorLevel.city, "Iași", D("-0.0100"), True),
     (RiskFactorLevel.building_type, "industrial", D("0.0800"), True),
     (RiskFactorLevel.building_type, "office", D("0.0200"), True),
     (RiskFactorLevel.building_type, "residential", D("-0.0200"), False),
@@ -140,12 +140,12 @@ CANCEL_REASONS = [
 ]
 
 # share of buildings placed in each country
-COUNTRY_WEIGHTS = {"Romania": 55, "Netherlands": 15, "Germany": 15,
-                   "Italy": 15}
+COUNTRY_WEIGHTS = {"România": 55, "Țările de Jos": 15, "Germania": 15,
+                   "Italia": 15}
 # foreign companies keep their buildings in their own country
-COMPANY_COUNTRY = {"Van Dijk Holding BV": "Netherlands",
-                   "Alpen Bau GmbH": "Germany",
-                   "Lombarda Tessile SpA": "Italy"}
+COMPANY_COUNTRY = {"Van Dijk Holding BV": "Țările de Jos",
+                   "Alpen Bau GmbH": "Germania",
+                   "Lombarda Tessile SpA": "Italia"}
 
 # building type: (weight, insured value range in RON)
 BUILDING_TYPES = {

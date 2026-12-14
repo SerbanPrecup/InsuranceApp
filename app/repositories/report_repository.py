@@ -120,7 +120,10 @@ class ReportRepository:
                 BrokerModel, BrokerModel.id == PolicyModel.broker_id
             )
             group_key_col = BrokerModel.id
-            group_name_col = BrokerModel.broker_code
+            # "Ana Popescu (BRK-01)": readable, and still unique per broker.
+            group_name_col = (
+                BrokerModel.name + " (" + BrokerModel.broker_code + ")"
+            )
 
         elif group_by == ReportGroupBy.city:
             stmt = stmt.join(CityModel, CityModel.id == BuildingModel.city_id)

@@ -12,24 +12,24 @@ from app.extensions import db  # noqa: E402
 from app.models import CityModel, CountryModel, CountyModel  # noqa: E402
 
 DATA = {
-    "Romania": {
+    "România": {
         "Cluj": ["Cluj-Napoca", "Turda", "Dej"],
         "Bihor": ["Oradea", "Salonta"],
-        "Bucuresti": ["Bucuresti"],
-        "Timis": ["Timisoara", "Lugoj"],
-        "Iasi": ["Iasi", "Pascani"],
-        "Brasov": ["Brasov", "Fagaras"],
-        "Constanta": ["Constanta", "Mangalia"],
+        "București": ["București"],
+        "Timiș": ["Timișoara", "Lugoj"],
+        "Iași": ["Iași", "Pașcani"],
+        "Brașov": ["Brașov", "Făgăraș"],
+        "Constanța": ["Constanța", "Mangalia"],
     },
-    "Netherlands": {
+    "Țările de Jos": {
         "Noord-Holland": ["Amsterdam", "Haarlem"],
         "Zuid-Holland": ["Rotterdam", "Den Haag"],
     },
-    "Germany": {
-        "Bayern": ["Munchen", "Nurnberg"],
+    "Germania": {
+        "Bayern": ["München", "Nürnberg"],
         "Berlin": ["Berlin"],
     },
-    "Italy": {
+    "Italia": {
         "Lombardia": ["Milano", "Bergamo"],
         "Lazio": ["Roma"],
     },
