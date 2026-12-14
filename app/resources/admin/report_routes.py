@@ -15,74 +15,21 @@ blp = Blueprint(
     description="Admin reports",
 )
 
+GROUPS = ",".join(g.value for g in ReportGroupBy)
 
-@blp.route("/policies/by-country")
-class PoliciesReportByCountry(MethodView):
+
+@blp.route(f"/policies/by-<any({GROUPS}):group_by>")
+class PoliciesReport(MethodView):
+    """Policy report grouped by country, county, city or broker."""
+
     @blp.arguments(ReportQuerySchema, location="query")
     @blp.response(200, ReportRowSchema(many=True))
-    def get(self, args):
-        service = ReportService(db.session)
-
-        rows = service.policy_report(
-            group_by=ReportGroupBy.country,
+    def get(self, args, group_by: str):
+        return ReportService(db.session).policy_report(
+            group_by=ReportGroupBy(group_by),
             date_from=args["date_from"],
             date_to=args["date_to"],
             status=args.get("status"),
             currency_code=args.get("currency"),
             building_type=args.get("building_type"),
         )
-        return rows
-
-
-@blp.route("/policies/by-county")
-class PoliciesReportByCounty(MethodView):
-    @blp.arguments(ReportQuerySchema, location="query")
-    @blp.response(200, ReportRowSchema(many=True))
-    def get(self, args):
-        service = ReportService(db.session)
-
-        rows = service.policy_report(
-            group_by=ReportGroupBy.county,
-            date_from=args["date_from"],
-            date_to=args["date_to"],
-            status=args.get("status"),
-            currency_code=args.get("currency"),
-            building_type=args.get("building_type"),
-        )
-        return rows
-
-
-@blp.route("/policies/by-city")
-class PoliciesReportByCity(MethodView):
-    @blp.arguments(ReportQuerySchema, location="query")
-    @blp.response(200, ReportRowSchema(many=True))
-    def get(self, args):
-        service = ReportService(db.session)
-
-        rows = service.policy_report(
-            group_by=ReportGroupBy.city,
-            date_from=args["date_from"],
-            date_to=args["date_to"],
-            status=args.get("status"),
-            currency_code=args.get("currency"),
-            building_type=args.get("building_type"),
-        )
-        return rows
-
-
-@blp.route("/policies/by-broker")
-class PoliciesReportByBroker(MethodView):
-    @blp.arguments(ReportQuerySchema, location="query")
-    @blp.response(200, ReportRowSchema(many=True))
-    def get(self, args):
-        service = ReportService(db.session)
-
-        rows = service.policy_report(
-            group_by=ReportGroupBy.broker,
-            date_from=args["date_from"],
-            date_to=args["date_to"],
-            status=args.get("status"),
-            currency_code=args.get("currency"),
-            building_type=args.get("building_type"),
-        )
-        return rows

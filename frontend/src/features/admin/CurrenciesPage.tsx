@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { currenciesApi } from '../../api'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import type { Currency } from '../../types'
-import { CrudPage, FormActions } from './CrudPage'
+import { FormActions } from '../../components/common'
+import { CrudPage } from './CrudPage'
 
 export function CurrenciesPage() {
   const { t } = useTranslation()

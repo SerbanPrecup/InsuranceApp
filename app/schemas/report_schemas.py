@@ -10,11 +10,12 @@ from app.schemas.normalizers import (
     apply_normalization_rules,
     normalize_nullable_str_field,
 )
-from app.schemas.validators import validate_date_range
+from app.schemas.validators import validate_date_range, enum_values
+from app.models import BuildingType, PolicyStatus
 
 
-BUILDING_TYPES = ["residential", "office", "industrial"]
-STATUS = ["draft", "active", "expired", "cancelled"]
+BUILDING_TYPES = enum_values(BuildingType)
+STATUS = enum_values(PolicyStatus)
 
 REPORT_QUERY_NORMALIZATION_RULES = {
     "status": (normalize_nullable_str_field, lambda v: v.strip().lower()),

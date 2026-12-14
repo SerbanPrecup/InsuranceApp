@@ -1,8 +1,9 @@
 import logging
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ClientModel
+from app.repositories.base import paginate
 
 logger = logging.getLogger(__name__)
 
@@ -38,28 +39,21 @@ class ClientRepository:
     def list_paginated(
         self, limit: int, offset: int
     ) -> tuple[list[ClientModel], int]:
-        total = self.session.execute(
-            select(func.count()).select_from(ClientModel)
-        ).scalar_one()
-        items = (
-            self.session.execute(
-                select(ClientModel).limit(limit).offset(offset)
-            )
-            .scalars()
-            .all()
+        return paginate(
+            self.session,
+            select(ClientModel).order_by(ClientModel.id.asc()),
+            limit=limit,
+            offset=offset,
         )
-        return list(items), int(total)
 
     def search_by_name_paginated(
         self, name: str, limit: int, offset: int
     ) -> tuple[list[ClientModel], int]:
-        stmt = select(ClientModel).where(ClientModel.name.ilike(f"%{name}%"))
-        total = self.session.execute(
-            select(func.count()).select_from(stmt.subquery())
-        ).scalar_one()
-        items = (
-            self.session.execute(stmt.limit(limit).offset(offset))
-            .scalars()
-            .all()
+        return paginate(
+            self.session,
+            select(ClientModel)
+            .where(ClientModel.name.ilike(f"%{name}%"))
+            .order_by(ClientModel.id.asc()),
+            limit=limit,
+            offset=offset,
         )
-        return list(items), int(total)

@@ -48,7 +48,7 @@ export function ReportsPage() {
         to: applied!.to,
         status: applied!.status ?? undefined,
         currency: applied!.currency ?? undefined,
-        building_type: applied!.building_type ?? undefined,
+        buildingType: applied!.building_type ?? undefined,
       }),
     enabled: !!applied,
   })

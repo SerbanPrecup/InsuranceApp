@@ -1,13 +1,18 @@
-import { Button, Card, Drawer, Group, Pagination, Switch, Table, Text, Tooltip } from '@mantine/core'
+import { Button, Card, Drawer, Switch, Table, Text, Tooltip } from '@mantine/core'
 import { IconEdit, IconPlus } from '@tabler/icons-react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AdminResource } from '../../api'
-import { EmptyState, PageHeader, QueryState } from '../../components/common'
+import {
+  EmptyState,
+  PAGE_SIZE,
+  PageHeader,
+  PaginationFooter,
+  QueryState,
+} from '../../components/common'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 
-const PAGE_SIZE = 15
 
 export interface Column<T> {
   header: string
@@ -63,7 +68,6 @@ export function CrudPage<T extends { id: number }>({
   }
 
   const data = query.data
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
     <>
@@ -131,12 +135,7 @@ export function CrudPage<T extends { id: number }>({
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
-              <Group justify="space-between" mt="md">
-                <Text size="sm" c="dimmed">
-                  {t('common.results', { count: data?.total ?? 0 })}
-                </Text>
-                <Pagination total={totalPages} value={page} onChange={setPage} />
-              </Group>
+              <PaginationFooter total={data?.total ?? 0} page={page} onChange={setPage} />
             </>
           )}
         </QueryState>
@@ -152,20 +151,5 @@ export function CrudPage<T extends { id: number }>({
         {editing !== undefined && <div key={editing?.id ?? 'new'}>{renderForm(editing, done)}</div>}
       </Drawer>
     </>
-  )
-}
-
-/** Save / Cancel buttons at the bottom of a drawer form. */
-export function FormActions({ loading, onCancel }: { loading: boolean; onCancel: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <Group justify="flex-end" mt="md">
-      <Button variant="default" onClick={onCancel}>
-        {t('common.cancel')}
-      </Button>
-      <Button type="submit" loading={loading}>
-        {t('common.save')}
-      </Button>
-    </Group>
   )
 }

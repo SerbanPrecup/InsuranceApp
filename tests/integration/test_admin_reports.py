@@ -13,6 +13,7 @@ from app.models import (
     PolicyModel,
     PolicyStatus,
 )
+from app.utils.expiration_sync import LAST_SYNC_DAY
 
 
 def test_admin_reports_by_city_basic(client, db_session):
@@ -932,6 +933,8 @@ def test_admin_report_triggers_daily_expiration_sync(client, db_session):
         state.value = (date.today() - timedelta(days=1)).isoformat()
 
     db_session.commit()
+    # simulate a new day for this worker too
+    client.application.extensions.pop(LAST_SYNC_DAY, None)
 
     rv_report = client.get(
         "/api/admin/reports/policies/by-city?"

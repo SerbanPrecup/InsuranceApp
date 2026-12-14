@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Group, Pagination, Table, Text, TextInput } from '@mantine/core'
+import { Badge, Button, Card, Table, TextInput } from '@mantine/core'
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
 import { IconPlus, IconSearch } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -6,10 +6,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { clientsApi } from '../../api'
-import { EmptyState, PageHeader, QueryState } from '../../components/common'
+import { EmptyState, PAGE_SIZE, PageHeader, PaginationFooter, QueryState } from '../../components/common'
 import { ClientFormModal } from './ClientFormModal'
 
-const PAGE_SIZE = 15
 
 export function ClientsPage() {
   const { t } = useTranslation()
@@ -26,7 +25,6 @@ export function ClientsPage() {
   })
 
   const data = query.data
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
     <>
@@ -104,12 +102,7 @@ export function ClientsPage() {
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
-              <Group justify="space-between" mt="md">
-                <Text size="sm" c="dimmed">
-                  {t('common.results', { count: data?.total ?? 0 })}
-                </Text>
-                <Pagination total={totalPages} value={page} onChange={setPage} />
-              </Group>
+              <PaginationFooter total={data?.total ?? 0} page={page} onChange={setPage} />
             </>
           )}
         </QueryState>

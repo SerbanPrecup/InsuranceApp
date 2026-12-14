@@ -8,7 +8,8 @@ import { emptyGeo, type GeoValue } from '../../lib/geo'
 import { fromPercentInput, toPercentInput, useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import { BUILDING_TYPES, RISK_LEVELS, type RiskFactor, type RiskFactorLevel } from '../../types'
-import { CrudPage, FormActions } from './CrudPage'
+import { FormActions } from '../../components/common'
+import { CrudPage } from './CrudPage'
 
 /** Shows a human-readable name for a risk factor's reference_id (a geo id or a building type). */
 function RiskReference({ level, reference }: { level: RiskFactorLevel; reference: string }) {

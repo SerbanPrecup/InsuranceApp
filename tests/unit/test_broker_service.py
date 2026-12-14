@@ -267,18 +267,6 @@ def test_deactivate_changes_status_and_commits():
     session.commit.assert_called_once()
 
 
-def test_to_limit_offset_invalid_page():
-    with pytest.raises(ValidationError):
-        BrokerService._to_limit_offset(page=0, page_size=20)
-
-
-def test_to_limit_offset_invalid_page_size():
-    with pytest.raises(ValidationError):
-        BrokerService._to_limit_offset(page=1, page_size=0)
-    with pytest.raises(ValidationError):
-        BrokerService._to_limit_offset(page=1, page_size=201)
-
-
 def test_list_brokers_delegates_to_repo():
     svc, _ = _mk_service_with_mocks()
     svc.broker_repo.list_paginated.return_value = ([_mk_broker(1)], 1)

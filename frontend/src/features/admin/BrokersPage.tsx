@@ -6,7 +6,8 @@ import { brokersApi } from '../../api'
 import { fromPercentInput, toPercentInput, useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import type { Broker } from '../../types'
-import { CrudPage, FormActions } from './CrudPage'
+import { FormActions } from '../../components/common'
+import { CrudPage } from './CrudPage'
 
 export function BrokersPage() {
   const { t } = useTranslation()

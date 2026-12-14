@@ -5,9 +5,11 @@ from app.schemas.normalizers import (
     normalize_nullable_str_field,
     normalize_str_field,
 )
+from app.models import ClientType
+from app.schemas.validators import enum_values
 
 
-CLIENT_TYPE = ["individual", "company"]
+CLIENT_TYPE = enum_values(ClientType)
 
 CLIENT_CREATE_NORMALIZATION_RULES = {
     "client_type": (normalize_str_field, lambda v: v.strip().lower()),

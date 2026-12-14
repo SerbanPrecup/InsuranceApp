@@ -4,9 +4,11 @@ from app.schemas.normalizers import (
     normalize_str_field,
     normalize_nullable_str_field,
 )
+from app.models import BuildingType, RiskIndicator
+from app.schemas.validators import enum_values
 
-BUILDING_TYPES = ["residential", "office", "industrial"]
-RISK_INDICATORS = ["flood_zone", "earthquake"]
+BUILDING_TYPES = enum_values(BuildingType)
+RISK_INDICATORS = enum_values(RiskIndicator)
 
 BUILDING_NORMALIZATION_RULES = {
     "building_type": (

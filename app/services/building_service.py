@@ -1,14 +1,22 @@
 import logging
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import BuildingModel, BuildingType, RiskIndicator
 from app.repositories.building_repository import BuildingRepository
 from app.repositories.client_repository import ClientRepository
 from app.repositories.geography_repository import GeographyRepository
+from app.services.base import commit_or_raise, to_limit_offset
 from app.services.errors import ValidationError, NotFoundError
 
 logger = logging.getLogger(__name__)
+PLAIN_UPDATE_FIELDS = (
+    "street",
+    "number",
+    "construction_year",
+    "floors",
+    "surface_area",
+    "insured_value",
+)
 
 
 class BuildingService:
@@ -27,12 +35,8 @@ class BuildingService:
     def list_client_buildings(
         self, *, client_id: int, page: int = 1, page_size: int = 20
     ):
-        limit, offset = self._to_limit_offset(page, page_size)
-
-        if not self.client_repo.get_by_id(client_id):
-            logger.info("Client not found client_id=%s", client_id)
-            raise NotFoundError("Client", client_id)
-
+        limit, offset = to_limit_offset(page, page_size)
+        self._ensure_client_exists(client_id)
         return self.repo.list_for_client_paginated(client_id, limit, offset)
 
     def get_building_by_id(self, building_id: int):
@@ -45,58 +49,30 @@ class BuildingService:
     def create_building_for_client(
         self, client_id: int, data: dict
     ) -> BuildingModel:
-        if not self.client_repo.get_by_id(client_id):
-            logger.info("Client not found client_id=%s", client_id)
-            raise NotFoundError("Client", client_id)
-
+        self._ensure_client_exists(client_id)
         city_id = data["city_id"]
-        if not self.geo_repo.city_exists(city_id):
-            logger.info("City not found city_id=%s", city_id)
-            raise NotFoundError("City", city_id)
-
-        insured_value = data.get("insured_value")
-
-        building_type = BuildingType(data["building_type"])
-
-        risk_indicator_raw = data.get("risk_indicator")
-        risk_indicator = (
-            RiskIndicator(risk_indicator_raw)
-            if risk_indicator_raw is not None
-            else None
-        )
-
-        street = data.get("street")
-        number = data.get("number")
+        self._ensure_city_exists(city_id)
 
         building = BuildingModel(
             owner_id=client_id,
             city_id=city_id,
-            street=street,
-            number=number,
+            street=data.get("street"),
+            number=data.get("number"),
             construction_year=data.get("construction_year"),
             floors=data.get("floors"),
             surface_area=data.get("surface_area"),
-            insured_value=insured_value,
-            building_type=building_type,
-            risk_indicator=risk_indicator,
+            insured_value=data.get("insured_value"),
+            building_type=BuildingType(data["building_type"]),
+            risk_indicator=self._risk_indicator(data.get("risk_indicator")),
         )
-
         self.repo.add(building)
-
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            self.session.rollback()
-            logger.exception(
-                "IntegrityError while creating building "
-                "client_id=%s city_id=%s",
-                client_id,
-                city_id,
-            )
-            raise ValidationError(
-                "Building could not be created. "
-                "Please verify the provided data."
-            ) from exc
+        commit_or_raise(
+            self.session,
+            "Building",
+            "created",
+            message="Building could not be created. "
+            "Please verify the provided data.",
+        )
 
         logger.info(
             "Created building id=%s client_id=%s "
@@ -110,14 +86,11 @@ class BuildingService:
         return building
 
     def update_building(self, building_id: int, data: dict) -> BuildingModel:
-        building = self.repo.get_by_id(building_id)
-        if not building:
-            logger.info("Building not found building_id=%s", building_id)
-            raise NotFoundError("Building", building_id)
+        building = self.get_building_by_id(building_id)
 
         self._ensure_owner_unchanged(building_id, data)
         self._apply_update_fields(building, data)
-        self._commit_building_update(building.id)
+        commit_or_raise(self.session, "Building", "updated")
 
         logger.info(
             "Updated building id=%s fields=%s",
@@ -140,59 +113,31 @@ class BuildingService:
         self, building: BuildingModel, data: dict
     ) -> None:
         if "city_id" in data:
-            city_id = data["city_id"]
-            if not self.geo_repo.city_exists(city_id):
-                logger.info("City not found city_id=%s", city_id)
-                raise NotFoundError("City", city_id)
-            building.city_id = city_id
+            self._ensure_city_exists(data["city_id"])
+            building.city_id = data["city_id"]
 
         if "building_type" in data:
             building.building_type = BuildingType(data["building_type"])
 
         if "risk_indicator" in data:
-            risk_indicator_raw = data.get("risk_indicator")
-            building.risk_indicator = (
-                RiskIndicator(risk_indicator_raw)
-                if risk_indicator_raw is not None
-                else None
+            building.risk_indicator = self._risk_indicator(
+                data["risk_indicator"]
             )
 
-        if "street" in data:
-            building.street = data.get("street")
+        for field in PLAIN_UPDATE_FIELDS:
+            if field in data:
+                setattr(building, field, data[field])
 
-        if "number" in data:
-            building.number = data.get("number")
+    def _ensure_client_exists(self, client_id: int) -> None:
+        if not self.client_repo.get_by_id(client_id):
+            logger.info("Client not found client_id=%s", client_id)
+            raise NotFoundError("Client", client_id)
 
-        if "construction_year" in data:
-            building.construction_year = data.get("construction_year")
-
-        if "floors" in data:
-            building.floors = data.get("floors")
-
-        if "surface_area" in data:
-            building.surface_area = data.get("surface_area")
-
-        if "insured_value" in data:
-            building.insured_value = data.get("insured_value")
-
-    def _commit_building_update(self, building_id: int) -> None:
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            logger.exception(
-                "IntegrityError while updating building id=%s",
-                building_id,
-            )
-            self.session.rollback()
-            raise ValidationError(
-                "Building could not be updated due to invalid or "
-                "conflicting data."
-            ) from exc
+    def _ensure_city_exists(self, city_id: int) -> None:
+        if not self.geo_repo.city_exists(city_id):
+            logger.info("City not found city_id=%s", city_id)
+            raise NotFoundError("City", city_id)
 
     @staticmethod
-    def _to_limit_offset(page: int, page_size: int) -> tuple[int, int]:
-        if page < 1:
-            raise ValidationError({"page": "must be >= 1"})
-        if page_size < 1 or page_size > 200:
-            raise ValidationError({"page_size": "must be between 1 and 200"})
-        return page_size, (page - 1) * page_size
+    def _risk_indicator(raw: str | None) -> RiskIndicator | None:
+        return RiskIndicator(raw) if raw is not None else None

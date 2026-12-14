@@ -1,10 +1,11 @@
-import { Button, Group, Modal, SegmentedControl, Stack, TextInput, Text } from '@mantine/core'
+import { Group, Modal, SegmentedControl, Stack, TextInput, Text } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { clientsApi } from '../../api'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import type { Client, ClientType } from '../../types'
+import { FormActions } from '../../components/common'
 
 interface Values {
   client_type: ClientType
@@ -105,14 +106,7 @@ export function ClientFormModal({
             <TextInput label={t('clients.phone')} {...form.getInputProps('phone')} />
           </Group>
           <TextInput label={t('clients.address')} {...form.getInputProps('address')} />
-          <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" loading={mutation.isPending}>
-              {t('common.save')}
-            </Button>
-          </Group>
+          <FormActions loading={mutation.isPending} onCancel={onClose} />
         </Stack>
       </form>
     </Modal>

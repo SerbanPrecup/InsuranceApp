@@ -26,13 +26,9 @@ class RiskFactorsCollection(MethodView):
     @blp.arguments(PaginationQuerySchema, location="query")
     @blp.response(200, PlainRiskFactorConfigurationSchema(many=True))
     def get(self, args):
-        page, page_size = args["page"], args["page_size"]
         service = RiskFactorConfigurationService(db.session)
-        items, total = service.list_risk_factors(
-            limit=page_size,
-            offset=(page - 1) * page_size,
-        )
-        set_pagination_headers(total=total, page=page, page_size=page_size)
+        items, total = service.list_risk_factors(**args)
+        set_pagination_headers(total=total, **args)
         return items
 
     @blp.arguments(RiskFactorConfigurationCreateSchema)

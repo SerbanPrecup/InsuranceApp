@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
+import { Alert, Group, Modal, NumberInput, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { IconMapPin } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import { GeoSelect } from '../../components/GeoSelect'
 import { emptyGeo, type GeoValue } from '../../lib/geo'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import { BUILDING_TYPES, RISK_INDICATORS, type Building, type BuildingType } from '../../types'
+import { FormActions } from '../../components/common'
 
 interface Values {
   geo: GeoValue
@@ -84,7 +85,6 @@ export function BuildingFormModal({
     },
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['client', clientId] })
-      qc.invalidateQueries({ queryKey: ['buildings', clientId] })
       notifySuccess(isEdit ? t('common.saved') : t('common.created'))
       form.reset()
       onSaved?.(saved)
@@ -158,14 +158,7 @@ export function BuildingFormModal({
               {...form.getInputProps('surface_area')}
             />
           </SimpleGrid>
-          <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" loading={mutation.isPending}>
-              {t('common.save')}
-            </Button>
-          </Group>
+          <FormActions loading={mutation.isPending} onCancel={onClose} />
         </Stack>
       </form>
     </Modal>

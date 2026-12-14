@@ -5,7 +5,6 @@ from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
 from app.models import PolicyModel, PolicyStatus, BrokerStatus
 
 from app.repositories.policy_repository import PolicyRepository
@@ -24,6 +23,7 @@ from app.services.policy_calculation_service import (
     PolicyCalculationService,
     PremiumCalculationResult,
 )
+from app.services.base import commit_or_raise, to_limit_offset
 from app.services.errors import (
     ValidationError,
     NotFoundError,
@@ -66,88 +66,35 @@ class PolicyService:
         )
 
     def create_draft(self, data: dict) -> PolicyModel:
-        base_premium = data["base_premium"]
-
-        start_date = data["start_date"]
-        end_date = data["end_date"]
-
-        client_id = data["client_id"]
-        building_id = data["building_id"]
-        broker_id = data["broker_id"]
-        currency_id = data["currency_id"]
-
-        building, broker, _ = self._resolve_policy_refs(data)
-
-        calc = self.calc_service.calculate(
-            base_premium=base_premium,
-            building=building,
-            at_date=date.today(),
-            broker_commission_percentage=broker.commission_percentage,
-        )
+        calc = self.preview(data)
 
         policy = PolicyModel(
             policy_number=self._generate_policy_number(),
             status=PolicyStatus.draft,
-            client_id=client_id,
-            building_id=building_id,
-            broker_id=broker_id,
-            currency_id=currency_id,
-            start_date=start_date,
-            end_date=end_date,
-            base_premium=base_premium,
+            client_id=data["client_id"],
+            building_id=data["building_id"],
+            broker_id=data["broker_id"],
+            currency_id=data["currency_id"],
+            start_date=data["start_date"],
+            end_date=data["end_date"],
+            base_premium=data["base_premium"],
             final_premium=calc.final_premium,
         )
-
         self.policy_repo.add(policy)
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            self.session.rollback()
-
-            logger.exception(
-                "IntegrityError while creating draft policy policy_number=%s "
-                "client_id=%s building_id=%s broker_id=%s currency_id=%s",
-                policy.policy_number,
-                client_id,
-                building_id,
-                broker_id,
-                currency_id,
-            )
-
-            raise ValidationError(
-                "Policy could not be created due to invalid or "
-                "conflicting data."
-            ) from exc
-        except Exception:
-            self.session.rollback()
-
-            logger.exception(
-                "Unexpected error while creating "
-                "draft policy policy_number=%s "
-                "client_id=%s building_id=%s broker_id=%s currency_id=%s",
-                policy.policy_number,
-                client_id,
-                building_id,
-                broker_id,
-                currency_id,
-            )
-            raise
+        commit_or_raise(self.session, "Policy", "created")
 
         logger.info(
             "Created draft policy policy_number=%s client_id=%s "
             "building_id=%s broker_id=%s",
             policy.policy_number,
-            client_id,
-            building_id,
-            broker_id,
+            policy.client_id,
+            policy.building_id,
+            policy.broker_id,
         )
         return policy
 
     def activate(self, policy_id: int) -> PolicyModel:
-        policy = self.policy_repo.get_by_id(policy_id)
-        if not policy:
-            logger.info("Policy not found policy_id=%s", policy_id)
-            raise NotFoundError("Policy", policy_id)
+        policy = self.get_policy_by_id(policy_id)
 
         if policy.status != PolicyStatus.draft:
             raise ValidationError("Only Draft policies can be activated")
@@ -194,46 +141,17 @@ class PolicyService:
         policy.final_premium = calc.final_premium
         policy.status = PolicyStatus.active
         policy.activated_at = datetime.now(timezone.utc)
+        commit_or_raise(self.session, "Policy", "activated")
 
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            self.session.rollback()
-
-            logger.exception(
-                "IntegrityError while activating "
-                "policy id=%s policy_number=%s",
-                policy.id,
-                policy.policy_number,
-            )
-
-            raise ValidationError(
-                "Policy could not be activated due to invalid or "
-                "conflicting data."
-            ) from exc
-        except Exception:
-            self.session.rollback()
-
-            logger.exception(
-                "Unexpected error while activating "
-                "policy id=%s policy_number=%s",
-                policy.id,
-                policy.policy_number,
-            )
-            raise
-        else:
-            logger.info(
-                "Activated policy id=%s policy_number=%s",
-                policy.id,
-                policy.policy_number,
-            )
-            return policy
+        logger.info(
+            "Activated policy id=%s policy_number=%s",
+            policy.id,
+            policy.policy_number,
+        )
+        return policy
 
     def cancel(self, policy_id: int, *, reason: str) -> PolicyModel:
-        policy = self.policy_repo.get_by_id(policy_id)
-        if not policy:
-            logger.info("Policy not found policy_id=%s", policy_id)
-            raise NotFoundError("Policy", policy_id)
+        policy = self.get_policy_by_id(policy_id)
 
         if policy.status != PolicyStatus.active:
             raise ValidationError("Only Active policies can be cancelled")
@@ -241,40 +159,14 @@ class PolicyService:
         policy.status = PolicyStatus.cancelled
         policy.cancelled_at = datetime.now(timezone.utc)
         policy.cancellation_reason = reason
+        commit_or_raise(self.session, "Policy", "cancelled")
 
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            self.session.rollback()
-
-            logger.exception(
-                "IntegrityError while cancelling "
-                "policy id=%s policy_number=%s",
-                policy.id,
-                policy.policy_number,
-            )
-
-            raise ValidationError(
-                "Policy could not be cancelled due to invalid or "
-                "conflicting data."
-            ) from exc
-        except Exception:
-            self.session.rollback()
-
-            logger.exception(
-                "Unexpected error while cancelling "
-                "policy id=%s policy_number=%s",
-                policy.id,
-                policy.policy_number,
-            )
-            raise
-        else:
-            logger.info(
-                "Cancelled policy id=%s policy_number=%s",
-                policy.id,
-                policy.policy_number,
-            )
-            return policy
+        logger.info(
+            "Cancelled policy id=%s policy_number=%s",
+            policy.id,
+            policy.policy_number,
+        )
+        return policy
 
     def expire_policies(self, *, as_of: date) -> int:
         policies = (
@@ -289,20 +181,7 @@ class PolicyService:
 
         for policy in policies:
             policy.status = PolicyStatus.expired
-
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            self.session.rollback()
-            logger.exception(
-                "IntegrityError while expiring policies as_of=%s count=%s",
-                as_of,
-                len(policies),
-            )
-            raise ValidationError(
-                "Policies could not be expired due to invalid or "
-                "conflicting data."
-            ) from exc
+        commit_or_raise(self.session, "Policies", "expired")
 
         logger.info(
             "Expired policies as_of=%s count=%s",
@@ -358,10 +237,9 @@ class PolicyService:
         page: int = 1,
         page_size: int = 20,
     ) -> Tuple[List[PolicyModel], int]:
-        if page < 1:
-            raise ValidationError({"page": "must be >= 1"})
-        if page_size < 1 or page_size > 100:
-            raise ValidationError({"pageSize": "must be between 1 and 100"})
+        limit, offset = to_limit_offset(
+            page, page_size, max_page_size=100, page_size_field="pageSize"
+        )
 
         start_dt = self._parse_iso_date("startDate", start_date)
         end_dt = self._parse_iso_date("endDate", end_date)
@@ -381,9 +259,6 @@ class PolicyService:
                         )
                     }
                 )
-
-        limit = page_size
-        offset = (page - 1) * page_size
 
         return self.policy_repo.list_by_filters(
             client_id=client_id,

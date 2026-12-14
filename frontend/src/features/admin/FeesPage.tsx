@@ -6,7 +6,8 @@ import { feesApi } from '../../api'
 import { fromPercentInput, toPercentInput, useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
 import { FEE_TYPES, type FeeConfiguration, type FeeType } from '../../types'
-import { CrudPage, FormActions } from './CrudPage'
+import { FormActions } from '../../components/common'
+import { CrudPage } from './CrudPage'
 
 export function FeesPage() {
   const { t } = useTranslation()

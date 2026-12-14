@@ -9,6 +9,7 @@ if ROOT_DIR not in sys.path:
 
 from app import create_app  # noqa: E402
 from app.extensions import db as _db  # noqa: E402
+from app.utils.expiration_sync import LAST_SYNC_DAY  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -47,3 +48,9 @@ def db_session(_db_setup, app):
 def client(app, db_session):
     with app.test_client() as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def reset_expiration_sync_cache(app):
+    """Each test starts as if no request had run today in this worker."""
+    app.extensions.pop(LAST_SYNC_DAY, None)

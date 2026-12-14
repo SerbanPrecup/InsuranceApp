@@ -4,7 +4,6 @@ python-dotenv==1.0.1
 
 flask-smorest==0.44.0
 marshmallow==3.20.2
-marshmallow-enum==1.5.1
 
 SQLAlchemy==2.0.25
 Flask-SQLAlchemy==3.1.1

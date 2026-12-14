@@ -49,8 +49,6 @@ export const clientsApi = {
 }
 
 export const buildingsApi = {
-  listByClient: (clientId: number) =>
-    getPage<Building>(`${B}/clients/${clientId}/buildings`, { page_size: 100 }),
   get: (id: number) => get<BuildingDetail>(`${B}/buildings/${id}`),
   create: (clientId: number, body: Record<string, unknown>) =>
     post<Building>(`${B}/clients/${clientId}/buildings`, body),
@@ -98,7 +96,7 @@ export type ReportGroup = 'country' | 'county' | 'city' | 'broker'
 export const reportsApi = {
   policies: (
     group: ReportGroup,
-    q: { from: string; to: string; status?: string; currency?: string; building_type?: string },
+    q: { from: string; to: string; status?: string; currency?: string; buildingType?: string },
   ) => get<ReportRow[]>(`${A}/reports/policies/by-${group}`, q),
 }
 

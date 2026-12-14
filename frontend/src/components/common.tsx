@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Center, Group, Loader, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Badge, Button, Center, Group, Loader, Pagination, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconAlertTriangle, IconInbox } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -37,14 +37,6 @@ export function StatusBadge({ status }: { status: PolicyStatus }) {
   )
 }
 
-export function ActiveBadge({ active }: { active: boolean }) {
-  const { t } = useTranslation()
-  return (
-    <Badge color={active ? 'green' : 'gray'} variant="light">
-      {active ? t('common.active') : t('common.inactive')}
-    </Badge>
-  )
-}
 
 export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
   return (
@@ -106,5 +98,44 @@ export function Field({ label, children }: { label: string; children: ReactNode 
         {children || '—'}
       </Text>
     </div>
+  )
+}
+
+/** Rows shown per page in the paginated lists. */
+export const PAGE_SIZE = 15
+
+/** Results count + page selector under a paginated table. */
+export function PaginationFooter({
+  total,
+  page,
+  onChange,
+}: {
+  total: number
+  page: number
+  onChange: (page: number) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Group justify="space-between" mt="md">
+      <Text size="sm" c="dimmed">
+        {t('common.results', { count: total })}
+      </Text>
+      <Pagination total={Math.max(1, Math.ceil(total / PAGE_SIZE))} value={page} onChange={onChange} />
+    </Group>
+  )
+}
+
+/** Cancel / Save buttons at the bottom of a form. */
+export function FormActions({ loading, onCancel }: { loading: boolean; onCancel: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Group justify="flex-end" mt="md">
+      <Button variant="default" onClick={onCancel}>
+        {t('common.cancel')}
+      </Button>
+      <Button type="submit" loading={loading}>
+        {t('common.save')}
+      </Button>
+    </Group>
   )
 }

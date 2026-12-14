@@ -2,10 +2,11 @@ import logging
 from datetime import date
 from typing import List, Optional, Tuple
 
-from sqlalchemy import select, func, and_, or_
+from sqlalchemy import select, and_, or_
 from sqlalchemy.orm import Session
 
 from app.models import FeeConfigurationModel, FeeType
+from app.repositories.base import paginate
 
 logger = logging.getLogger(__name__)
 
@@ -45,22 +46,12 @@ class FeeConfigurationRepository:
     def list_paginated(
         self, limit: int, offset: int
     ) -> Tuple[List[FeeConfigurationModel], int]:
-        total = int(
-            self.session.execute(
-                select(func.count()).select_from(FeeConfigurationModel)
-            ).scalar_one()
+        return paginate(
+            self.session,
+            select(FeeConfigurationModel).order_by(FeeConfigurationModel.id.asc()),
+            limit=limit,
+            offset=offset,
         )
-        items = (
-            self.session.execute(
-                select(FeeConfigurationModel)
-                .order_by(FeeConfigurationModel.id.asc())
-                .limit(limit)
-                .offset(offset)
-            )
-            .scalars()
-            .all()
-        )
-        return list(items), total
 
     def _has_active_overlap(
         self,

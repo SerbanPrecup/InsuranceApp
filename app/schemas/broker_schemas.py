@@ -4,8 +4,10 @@ from app.schemas.normalizers import (
     normalize_nullable_str_field,
     normalize_str_field,
 )
+from app.models import BrokerStatus
+from app.schemas.validators import enum_values
 
-BROKER_STATUS = ["active", "inactive"]
+BROKER_STATUS = enum_values(BrokerStatus)
 
 BROKER_CREATE_NORMALIZATION_RULES = {
     "broker_code": (normalize_str_field, lambda v: v.strip().upper()),

@@ -9,9 +9,10 @@ from app.schemas.normalizers import (
     apply_normalization_rules,
     normalize_str_field,
 )
-from app.schemas.validators import validate_date_range
+from app.schemas.validators import validate_date_range, enum_values
+from app.models import FeeType
 
-FEE_TYPES = ["broker_commission", "risk_adjustment", "admin_fee"]
+FEE_TYPES = enum_values(FeeType)
 
 FEE_CONFIGURATION_NORMALIZATION_RULES = {
     "name": (normalize_str_field, lambda v: " ".join(v.strip().split())),

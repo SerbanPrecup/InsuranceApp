@@ -39,7 +39,7 @@ export function useFormat() {
     return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
   }
 
-  return { money, percent, date, dateTime, locale }
+  return { money, percent, date, dateTime }
 }
 
 /** Fraction from the API → percent number for an input (0.1 → 10). */
@@ -49,13 +49,14 @@ export const toPercentInput = (fraction: string | number | null | undefined): nu
 /** Percent number from an input → fraction string for the API (10 → "0.1"). */
 export const fromPercentInput = (percent: number | string): string => String(Number(percent) / 100)
 
-export const todayIso = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+/** Local date as YYYY-MM-DD. */
+const toIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+export const todayIso = () => toIso(new Date())
 
 export const addDaysIso = (iso: string, days: number) => {
   const d = new Date(`${iso}T00:00:00`)
   d.setDate(d.getDate() + days)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return toIso(d)
 }

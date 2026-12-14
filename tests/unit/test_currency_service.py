@@ -266,21 +266,3 @@ def test_deactivate_currency_sets_inactive_and_commits():
     assert res is currency
     assert currency.is_active is False
     session.commit.assert_called_once()
-
-
-def test_to_limit_offset_invalid_page():
-    with pytest.raises(ValidationError):
-        CurrencyService._to_limit_offset(page=0, page_size=20)
-
-
-def test_to_limit_offset_invalid_page_size():
-    with pytest.raises(ValidationError):
-        CurrencyService._to_limit_offset(page=1, page_size=0)
-    with pytest.raises(ValidationError):
-        CurrencyService._to_limit_offset(page=1, page_size=201)
-
-
-def test_to_limit_offset_ok():
-    limit, offset = CurrencyService._to_limit_offset(page=3, page_size=25)
-    assert limit == 25
-    assert offset == 50

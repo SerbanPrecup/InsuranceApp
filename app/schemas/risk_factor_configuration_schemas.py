@@ -3,8 +3,10 @@ from app.schemas.normalizers import (
     apply_normalization_rules,
     normalize_str_field,
 )
+from app.models import RiskFactorLevel
+from app.schemas.validators import enum_values
 
-RISK_FACTOR_LEVEL = ["country", "county", "city", "building_type"]
+RISK_FACTOR_LEVEL = enum_values(RiskFactorLevel)
 
 RISK_FACTOR_NORMALIZATION_RULES = {
     "level": (normalize_str_field, lambda v: v.strip().lower()),

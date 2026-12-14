@@ -11,8 +11,6 @@ from app.schemas.normalizers import (
 )
 from app.schemas.validators import validate_date_range, validate_not_in_past
 
-STATUS = ["draft", "active", "expired", "cancelled"]
-
 POLICY_CANCEL_NORMALIZATION_RULES = {
     "reason": (normalize_str_field, lambda v: " ".join(v.strip().split())),
 }

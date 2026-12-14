@@ -1,10 +1,11 @@
 import logging
 from typing import List, Tuple
 
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import BrokerModel
+from app.repositories.base import paginate
 
 logger = logging.getLogger(__name__)
 
@@ -40,21 +41,9 @@ class BrokerRepository:
     def list_paginated(
         self, limit: int, offset: int
     ) -> Tuple[List[BrokerModel], int]:
-        total = int(
-            self.session.execute(
-                select(func.count()).select_from(BrokerModel)
-            ).scalar_one()
+        return paginate(
+            self.session,
+            select(BrokerModel).order_by(BrokerModel.id.asc()),
+            limit=limit,
+            offset=offset,
         )
-
-        items = (
-            self.session.execute(
-                select(BrokerModel)
-                .order_by(BrokerModel.id.asc())
-                .limit(limit)
-                .offset(offset)
-            )
-            .scalars()
-            .all()
-        )
-
-        return list(items), total

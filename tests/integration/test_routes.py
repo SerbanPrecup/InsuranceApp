@@ -3,6 +3,7 @@ import uuid
 from datetime import date, timedelta
 
 from app.models import AppStateModel, PolicyModel, PolicyStatus
+from app.utils.expiration_sync import LAST_SYNC_DAY
 
 from tests.helpers import (
     broker_payload,
@@ -580,6 +581,8 @@ def test_policy_list_triggers_daily_expiration_sync(client, db_session):
         state.value = (date.today() - timedelta(days=1)).isoformat()
 
     db_session.commit()
+    # simulate a new day for this worker too
+    client.application.extensions.pop(LAST_SYNC_DAY, None)
 
     rv_list = client.get(
         "/api/brokers/policies?status=expired&page=1&pageSize=10"

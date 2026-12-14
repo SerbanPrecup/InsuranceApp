@@ -36,26 +36,6 @@ def _mk_cfg(
     return cfg
 
 
-def test_to_limit_offset_invalid_page():
-    with pytest.raises(ValidationError):
-        FeeConfigurationService._to_limit_offset(page=0, page_size=20)
-
-
-def test_to_limit_offset_invalid_page_size():
-    with pytest.raises(ValidationError):
-        FeeConfigurationService._to_limit_offset(page=1, page_size=0)
-    with pytest.raises(ValidationError):
-        FeeConfigurationService._to_limit_offset(page=1, page_size=201)
-
-
-def test_to_limit_offset_ok():
-    limit, offset = FeeConfigurationService._to_limit_offset(
-        page=3, page_size=10
-    )
-    assert limit == 10
-    assert offset == 20
-
-
 def test_get_fee_configuration_by_id_not_found():
     svc, _, repo = _mk_service_with_mocks()
     repo.get_by_id.return_value = None

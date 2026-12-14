@@ -1,5 +1,7 @@
-from marshmallow import ValidationError
 from datetime import date
+from enum import Enum
+
+from marshmallow import ValidationError
 
 
 def validate_date_range(data, start_field, end_field, allow_equal=True):
@@ -21,3 +23,8 @@ def validate_not_in_past(data, field_name):
     value = data.get(field_name)
     if value and value < date.today():
         raise ValidationError({field_name: ["cannot be in the past"]})
+
+
+def enum_values(enum: type[Enum]) -> list[str]:
+    """Allowed values of a model enum, for validate.OneOf."""
+    return [member.value for member in enum]

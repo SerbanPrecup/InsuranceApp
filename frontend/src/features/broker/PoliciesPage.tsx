@@ -1,14 +1,13 @@
-import { Button, Card, Chip, Group, Pagination, Table, Text, TextInput } from '@mantine/core'
+import { Button, Card, Chip, Group, Table, TextInput } from '@mantine/core'
 import { IconFilePlus } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { policiesApi } from '../../api'
-import { EmptyState, PageHeader, QueryState, StatusBadge } from '../../components/common'
+import { EmptyState, PAGE_SIZE, PageHeader, PaginationFooter, QueryState, StatusBadge } from '../../components/common'
 import { useFormat } from '../../lib/format'
 import { POLICY_STATUSES } from '../../types'
 
-const PAGE_SIZE = 15
 
 export function PoliciesPage() {
   const { t } = useTranslation()
@@ -42,7 +41,6 @@ export function PoliciesPage() {
     placeholderData: keepPreviousData,
   })
   const data = query.data
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
     <>
@@ -127,12 +125,11 @@ export function PoliciesPage() {
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
-              <Group justify="space-between" mt="md">
-                <Text size="sm" c="dimmed">
-                  {t('common.results', { count: data?.total ?? 0 })}
-                </Text>
-                <Pagination total={totalPages} value={page} onChange={(p) => setFilter('page', String(p))} />
-              </Group>
+              <PaginationFooter
+                total={data?.total ?? 0}
+                page={page}
+                onChange={(p) => setFilter('page', String(p))}
+              />
             </>
           )}
         </QueryState>
