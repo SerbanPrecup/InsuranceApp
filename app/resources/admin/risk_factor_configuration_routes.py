@@ -1,4 +1,3 @@
-from flask import g, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
@@ -8,9 +7,11 @@ from app.schemas.risk_factor_configuration_schemas import (
     RiskFactorConfigurationCreateSchema,
     RiskFactorConfigurationUpdateSchema,
 )
+from app.schemas.pagination_schemas import PaginationQuerySchema
 from app.services.risk_factor_configuration_service import (
     RiskFactorConfigurationService,
 )
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "admin_risk_factor_configuration",
@@ -22,22 +23,16 @@ blp = Blueprint(
 
 @blp.route("/risk-factors")
 class RiskFactorsCollection(MethodView):
+    @blp.arguments(PaginationQuerySchema, location="query")
     @blp.response(200, PlainRiskFactorConfigurationSchema(many=True))
-    def get(self):
-        page = request.args.get("page", default=1, type=int)
-        page_size = request.args.get("page_size", default=20, type=int)
-        offset = (page - 1) * page_size
+    def get(self, args):
+        page, page_size = args["page"], args["page_size"]
         service = RiskFactorConfigurationService(db.session)
         items, total = service.list_risk_factors(
             limit=page_size,
-            offset=offset,
+            offset=(page - 1) * page_size,
         )
-
-        g._pagination_headers = {
-            "X-Total-Count": str(total),
-            "X-Page": str(page),
-            "X-Page-Size": str(page_size),
-        }
+        set_pagination_headers(total=total, page=page, page_size=page_size)
         return items
 
     @blp.arguments(RiskFactorConfigurationCreateSchema)

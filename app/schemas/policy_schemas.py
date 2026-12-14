@@ -78,3 +78,18 @@ class PolicyCancelSchema(Schema):
         return apply_normalization_rules(
             data, POLICY_CANCEL_NORMALIZATION_RULES
         )
+
+
+class PolicyListQuerySchema(Schema):
+    """Query string of the policy list (camelCase, unlike other lists).
+
+    Status and dates stay strings here: PolicyService validates them.
+    """
+
+    client_id = fields.Int(data_key="clientId", load_default=None)
+    broker_id = fields.Int(data_key="brokerId", load_default=None)
+    status = fields.Str(load_default=None)
+    start_date = fields.Str(data_key="startDate", load_default=None)
+    end_date = fields.Str(data_key="endDate", load_default=None)
+    page = fields.Int(load_default=1)
+    page_size = fields.Int(data_key="pageSize", load_default=20)

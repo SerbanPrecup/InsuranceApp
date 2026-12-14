@@ -1,4 +1,5 @@
 from marshmallow import Schema, fields, validate, pre_load
+from app.schemas.pagination_schemas import PaginationQuerySchema
 from app.schemas.normalizers import (
     apply_normalization_rules,
     normalize_nullable_str_field,
@@ -94,3 +95,8 @@ class ClientUpdateSchema(Schema):
         return apply_normalization_rules(
             data, CLIENT_UPDATE_NORMALIZATION_RULES
         )
+
+
+class ClientSearchQuerySchema(PaginationQuerySchema):
+    name = fields.Str(load_default=None)
+    identifier = fields.Str(load_default=None)

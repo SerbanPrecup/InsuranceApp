@@ -1,4 +1,3 @@
-from flask import g, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
@@ -6,10 +5,12 @@ from app.extensions import db
 from app.schemas.client_schemas import (
     ClientCreateSchema,
     ClientSchema,
+    ClientSearchQuerySchema,
     ClientUpdateSchema,
     PlainClientSchema,
 )
 from app.services.client_service import ClientService
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "broker_clients",
@@ -21,26 +22,14 @@ blp = Blueprint(
 
 @blp.route("/clients")
 class ClientsCollection(MethodView):
+    @blp.arguments(ClientSearchQuerySchema, location="query")
     @blp.response(200, PlainClientSchema(many=True))
-    def get(self):
-        name = request.args.get("name")
-        identifier = request.args.get("identifier")
-        page = request.args.get("page", default=1, type=int)
-        page_size = request.args.get("page_size", default=20, type=int)
-
+    def get(self, args):
         service = ClientService(db.session)
-        items, total = service.search_clients(
-            name=name,
-            identifier=identifier,
-            page=page,
-            page_size=page_size,
+        items, total = service.search_clients(**args)
+        set_pagination_headers(
+            total=total, page=args["page"], page_size=args["page_size"]
         )
-
-        g._pagination_headers = {
-            "X-Total-Count": str(total),
-            "X-Page": str(page),
-            "X-Page-Size": str(page_size),
-        }
         return items
 
     @blp.arguments(ClientCreateSchema)

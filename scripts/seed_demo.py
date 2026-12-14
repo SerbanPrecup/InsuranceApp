@@ -19,11 +19,15 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from dotenv import load_dotenv
-from sqlalchemy import select
 
-from app import create_app
-from app.extensions import db
-from app.models import (
+# before the app imports: Config reads the environment when imported
+load_dotenv()
+
+from sqlalchemy import select  # noqa: E402
+
+from app import create_app  # noqa: E402
+from app.extensions import db  # noqa: E402
+from app.models import (  # noqa: E402
     BrokerModel,
     BrokerStatus,
     BuildingModel,
@@ -42,14 +46,14 @@ from app.models import (
     RiskFactorLevel,
     RiskIndicator,
 )
-from app.repositories.fee_configuration_repository import (
+from app.repositories.fee_configuration_repository import (  # noqa: E402
     FeeConfigurationRepository,
 )
-from app.repositories.risk_factor_configuration_repository import (
+from app.repositories.risk_factor_configuration_repository import (  # noqa: E402
     RiskFactorConfigurationRepository,
 )
-from app.services.policy_calculation_service import PolicyCalculationService
-from scripts.seed_geography import seed as seed_geography
+from app.services.policy_calculation_service import PolicyCalculationService  # noqa: E402
+from scripts.seed_geography import seed as seed_geography  # noqa: E402
 
 SEED = 2026
 POLICY_COUNT = 160
@@ -418,7 +422,6 @@ def seed_policies(rng: random.Random, buildings: list[BuildingModel],
 
 
 def seed() -> None:
-    load_dotenv()
     seed_geography()
 
     app = create_app()

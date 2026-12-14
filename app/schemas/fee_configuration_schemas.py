@@ -94,3 +94,7 @@ class FeeConfigurationUpdateSchema(Schema):
     @validates_schema
     def validate_period(self, data, **kwargs):
         validate_date_range(data, "effective_from", "effective_to")
+
+
+class ActiveFeesQuerySchema(Schema):
+    at_date = fields.Date(load_default=None)

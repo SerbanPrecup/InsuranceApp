@@ -1,4 +1,3 @@
-from flask import g, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
@@ -9,7 +8,9 @@ from app.schemas.broker_schemas import (
     BrokerCreateSchema,
     BrokerUpdateSchema,
 )
+from app.schemas.pagination_schemas import PaginationQuerySchema
 from app.services.broker_service import BrokerService
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "admin_broker",
@@ -21,23 +22,12 @@ blp = Blueprint(
 
 @blp.route("/brokers")
 class BrokersCollection(MethodView):
+    @blp.arguments(PaginationQuerySchema, location="query")
     @blp.response(200, PlainBrokerSchema(many=True))
-    def get(self):
-        page = request.args.get("page", default=1, type=int)
-        page_size = request.args.get("page_size", default=20, type=int)
-
+    def get(self, args):
         service = BrokerService(db.session)
-        items, total = service.list_brokers(
-            page=page,
-            page_size=page_size,
-        )
-
-        g._pagination_headers = {
-            "X-Total-Count": str(total),
-            "X-Page": str(page),
-            "X-Page-Size": str(page_size),
-        }
-
+        items, total = service.list_brokers(**args)
+        set_pagination_headers(total=total, **args)
         return items
 
     @blp.arguments(BrokerCreateSchema)

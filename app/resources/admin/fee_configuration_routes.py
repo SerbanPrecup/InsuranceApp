@@ -1,15 +1,16 @@
-from datetime import datetime
-from flask import g, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
 from app.extensions import db
 from app.schemas.fee_configuration_schemas import (
+    ActiveFeesQuerySchema,
     FeeConfigurationCreateSchema,
     FeeConfigurationUpdateSchema,
     PlainFeeConfigurationSchema,
 )
+from app.schemas.pagination_schemas import PaginationQuerySchema
 from app.services.fee_configuration_service import FeeConfigurationService
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "admin_fee_configuration",
@@ -21,21 +22,12 @@ blp = Blueprint(
 
 @blp.route("/fees")
 class FeesCollection(MethodView):
+    @blp.arguments(PaginationQuerySchema, location="query")
     @blp.response(200, PlainFeeConfigurationSchema(many=True))
-    def get(self):
-        page = request.args.get("page", default=1, type=int)
-        page_size = request.args.get("page_size", default=20, type=int)
-
+    def get(self, args):
         service = FeeConfigurationService(db.session)
-        items, total = service.list_fee_configurations(
-            page=page, page_size=page_size
-        )
-
-        g._pagination_headers = {
-            "X-Total-Count": str(total),
-            "X-Page": str(page),
-            "X-Page-Size": str(page_size),
-        }
+        items, total = service.list_fee_configurations(**args)
+        set_pagination_headers(total=total, **args)
         return items
 
     @blp.arguments(FeeConfigurationCreateSchema)
@@ -61,15 +53,11 @@ class FeeConfigurationItem(MethodView):
 
 @blp.route("/fees/active")
 class FeesActive(MethodView):
+    @blp.arguments(ActiveFeesQuerySchema, location="query")
     @blp.response(200, PlainFeeConfigurationSchema(many=True))
-    def get(self):
-        at_date_str = request.args.get("at_date")
-        at_date = None
-        if at_date_str:
-            at_date = datetime.strptime(at_date_str, "%Y-%m-%d").date()
-
+    def get(self, args):
         service = FeeConfigurationService(db.session)
-        return service.list_active_fee_configurations(at_date=at_date)
+        return service.list_active_fee_configurations(at_date=args["at_date"])
 
 
 @blp.route("/fees/<int:cfg_id>/activate")

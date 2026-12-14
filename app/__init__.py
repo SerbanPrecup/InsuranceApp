@@ -1,17 +1,14 @@
-from dotenv import load_dotenv
-
-load_dotenv()
-from flask import Flask, g
+from flask import Flask
 from flask_cors import CORS
 from flask_smorest import Api
 
+from .cli import register_commands
 from .config import Config
 from .extensions import db, migrate
 from .utils.errors import register_error_handlers
+from .utils.expiration_sync import register_expiration_sync
 from .utils.logging import configure_logging
-from .services.policy_expiration_sync_service import (
-    PolicyExpirationSyncService,
-)
+from .utils.pagination import PAGINATION_HEADERS, register_pagination_headers
 
 
 def create_app(test_config: dict | None = None):
@@ -31,16 +28,12 @@ def create_app(test_config: dict | None = None):
         resources={
             r"/api/*": {"origins": app.config.get("CORS_ORIGINS")}
         },
-        expose_headers=["X-Total-Count", "X-Page", "X-Page-Size"],
+        expose_headers=PAGINATION_HEADERS,
     )
 
-    @app.after_request
-    def add_pagination_headers(response):
-        headers = getattr(g, "_pagination_headers", None)
-        if headers:
-            for k, v in headers.items():
-                response.headers[k] = v
-        return response
+    register_pagination_headers(app)
+    register_expiration_sync(app)
+    register_commands(app)
 
     api = Api(app)
 
@@ -71,13 +64,5 @@ def create_app(test_config: dict | None = None):
     api.register_blueprint(admin_report_blp)
 
     register_error_handlers(app)
-
-    with app.app_context():
-        try:
-            PolicyExpirationSyncService(db.session).ensure_daily_expiration()
-        except Exception:
-            app.logger.exception(
-                "Policy expiration sync failed during app startup."
-            )
 
     return app

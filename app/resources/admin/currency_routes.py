@@ -1,4 +1,3 @@
-from flask import g, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
@@ -8,7 +7,9 @@ from app.schemas.currency_schemas import (
     CurrencyUpdateSchema,
     PlainCurrencySchema,
 )
+from app.schemas.pagination_schemas import PaginationQuerySchema
 from app.services.currency_service import CurrencyService
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "admin_currency",
@@ -20,23 +21,12 @@ blp = Blueprint(
 
 @blp.route("/currencies")
 class CurrenciesCollection(MethodView):
+    @blp.arguments(PaginationQuerySchema, location="query")
     @blp.response(200, PlainCurrencySchema(many=True))
-    def get(self):
-        page = request.args.get("page", default=1, type=int)
-        page_size = request.args.get("page_size", default=20, type=int)
-
+    def get(self, args):
         service = CurrencyService(db.session)
-        items, total = service.list_currencies(
-            page=page,
-            page_size=page_size,
-        )
-
-        g._pagination_headers = {
-            "X-Total-Count": str(total),
-            "X-Page": str(page),
-            "X-Page-Size": str(page_size),
-        }
-
+        items, total = service.list_currencies(**args)
+        set_pagination_headers(total=total, **args)
         return items
 
     @blp.arguments(CurrencyCreateSchema)

@@ -1,4 +1,3 @@
-from flask import g, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
@@ -9,7 +8,9 @@ from app.schemas.building_schemas import (
     BuildingUpdateSchema,
     PlainBuildingSchema,
 )
+from app.schemas.pagination_schemas import PaginationQuerySchema
 from app.services.building_service import BuildingService
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "broker_buildings",
@@ -21,21 +22,14 @@ blp = Blueprint(
 
 @blp.route("/clients/<int:client_id>/buildings")
 class ClientBuildingsCollection(MethodView):
+    @blp.arguments(PaginationQuerySchema, location="query")
     @blp.response(200, PlainBuildingSchema(many=True))
-    def get(self, client_id: int):
-        page = request.args.get("page", default=1, type=int)
-        page_size = request.args.get("page_size", default=20, type=int)
-
+    def get(self, args, client_id: int):
         service = BuildingService(db.session)
         items, total = service.list_client_buildings(
-            client_id=client_id, page=page, page_size=page_size
+            client_id=client_id, **args
         )
-
-        g._pagination_headers = {
-            "X-Total-Count": str(total),
-            "X-Page": str(page),
-            "X-Page-Size": str(page_size),
-        }
+        set_pagination_headers(total=total, **args)
         return items
 
     @blp.arguments(BuildingCreateSchema)
@@ -56,5 +50,4 @@ class BuildingItem(MethodView):
     @blp.response(200, BuildingSchema)
     def put(self, payload, building_id: int):
         service = BuildingService(db.session)
-        b = service.update_building(building_id, payload)
-        return b
+        return service.update_building(building_id, payload)

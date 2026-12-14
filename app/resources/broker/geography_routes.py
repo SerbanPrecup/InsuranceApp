@@ -8,68 +8,47 @@ from app.schemas.geography_schemas import (
     PlainCountrySchema,
     PlainCountySchema,
 )
+from app.schemas.pagination_schemas import GeographyPaginationQuerySchema
 from app.services.geography_service import GeographyService
+from app.utils.pagination import set_pagination_headers
 
 blp = Blueprint(
     "broker_geography",
-    "broker_geography",
+    __name__,
     url_prefix="/api/brokers",
     description="Broker geography endpoints",
 )
 
 
 @blp.route("/countries", methods=["GET"])
+@blp.arguments(GeographyPaginationQuerySchema, location="query")
 @blp.response(200, PlainCountrySchema(many=True))
-def get_countries():
-    from flask import request, g
-
-    page = request.args.get("page", default=1, type=int)
-    page_size = request.args.get("page_size", default=100, type=int)
+def get_countries(args):
     service = GeographyService(db.session)
-    items, total = service.list_countries(page=page, page_size=page_size)
-    g._pagination_headers = {
-        "X-Total-Count": str(total),
-        "X-Page": str(page),
-        "X-Page-Size": str(page_size),
-    }
+    items, total = service.list_countries(**args)
+    set_pagination_headers(total=total, **args)
     return items
 
 
 @blp.route("/countries/<int:country_id>/counties", methods=["GET"])
+@blp.arguments(GeographyPaginationQuerySchema, location="query")
 @blp.response(200, PlainCountySchema(many=True))
-def get_counties(country_id: int):
-    from flask import request, g
-
-    page = request.args.get("page", default=1, type=int)
-    page_size = request.args.get("page_size", default=100, type=int)
+def get_counties(args, country_id: int):
     service = GeographyService(db.session)
     items, total = service.list_counties_by_country(
-        country_id=country_id, page=page, page_size=page_size
+        country_id=country_id, **args
     )
-    g._pagination_headers = {
-        "X-Total-Count": str(total),
-        "X-Page": str(page),
-        "X-Page-Size": str(page_size),
-    }
+    set_pagination_headers(total=total, **args)
     return items
 
 
 @blp.route("/counties/<int:county_id>/cities", methods=["GET"])
+@blp.arguments(GeographyPaginationQuerySchema, location="query")
 @blp.response(200, PlainCitySchema(many=True))
-def get_cities(county_id: int):
-    from flask import request, g
-
-    page = request.args.get("page", default=1, type=int)
-    page_size = request.args.get("page_size", default=100, type=int)
+def get_cities(args, county_id: int):
     service = GeographyService(db.session)
-    items, total = service.list_cities_by_county(
-        county_id=county_id, page=page, page_size=page_size
-    )
-    g._pagination_headers = {
-        "X-Total-Count": str(total),
-        "X-Page": str(page),
-        "X-Page-Size": str(page_size),
-    }
+    items, total = service.list_cities_by_county(county_id=county_id, **args)
+    set_pagination_headers(total=total, **args)
     return items
 
 
