@@ -1,5 +1,6 @@
 import { Box, Button, Card, Group, Select, SimpleGrid, Table, Tabs, Text } from '@mantine/core'
-import { useDebouncedValue, useMediaQuery } from '@mantine/hooks'
+import { useDebouncedValue } from '@mantine/hooks'
+import { useIsPhone } from '../../lib/useIsPhone'
 import { IconDownload, IconInfoCircle } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -12,6 +13,7 @@ import { DateField } from '../../components/DateField'
 import classes from './ReportsPage.module.css'
 import { addDaysIso, todayIso, useFormat } from '../../lib/format'
 import { BUILDING_TYPES, POLICY_STATUSES, type ReportRow } from '../../types'
+import { enumOptions } from '../../lib/options'
 
 const GROUPS: { value: ReportGroup; label: string; column: string }[] = [
   { value: 'country', label: 'reports.byCountry', column: 'reports.colCountry' },
@@ -39,7 +41,7 @@ export function ReportsPage() {
     currency: null,
     building_type: null,
   })
-  const narrow = useMediaQuery('(max-width: 48em)')
+  const narrow = useIsPhone()
 
   const currencies = useQuery({ queryKey: ['currencies', 'all-for-reports'], queryFn: () => currenciesApi.list({ page: 1, pageSize: 100 }) })
   // The base currency is the one with rate 1 (RON in this app).
@@ -69,10 +71,9 @@ export function ReportsPage() {
 
   // One bar per group: sum all currencies, in base currency.
   const chartData = Object.values(
-    rows.reduce<Record<string, { name: string; total: number }>>((acc, r) => {
-      const key = `${r.group_key}`
-      acc[key] ??= { name: r.group_name, total: 0 }
-      acc[key].total += Number(r.total_final_premium_in_base_currency)
+    rows.reduce<Record<number, { name: string; total: number }>>((acc, r) => {
+      acc[r.group_key] ??= { name: r.group_name, total: 0 }
+      acc[r.group_key].total += Number(r.total_final_premium_in_base_currency)
       return acc
     }, {}),
   ).sort((a, b) => b.total - a.total)
@@ -83,7 +84,7 @@ export function ReportsPage() {
     <>
       <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} />
 
-      <Card withBorder mb="lg">
+      <Card mb="lg">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
           <DateField
             label={t('common.from')}
@@ -103,7 +104,7 @@ export function ReportsPage() {
             label={t('common.status')}
             placeholder={t('common.all')}
             clearable
-            data={POLICY_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
+            data={enumOptions(POLICY_STATUSES, 'status', t)}
             value={filters.status}
             onChange={set('status')}
           />
@@ -119,7 +120,7 @@ export function ReportsPage() {
             label={t('reports.buildingType')}
             placeholder={t('common.all')}
             clearable
-            data={BUILDING_TYPES.map((b) => ({ value: b, label: t(`buildingType.${b}`) }))}
+            data={enumOptions(BUILDING_TYPES, 'buildingType', t)}
             value={filters.building_type}
             onChange={set('building_type')}
           />
@@ -141,7 +142,7 @@ export function ReportsPage() {
       </Tabs>
 
       {!validPeriod ? (
-        <Card withBorder>
+        <Card>
           <EmptyState message={t('reports.pickPeriod')} />
         </Card>
       ) : (
@@ -151,7 +152,7 @@ export function ReportsPage() {
             style={{ opacity: report.isPlaceholderData ? 0.6 : 1, transition: 'opacity 150ms ease-out' }}
           >
             {rows.length === 0 ? (
-              <Card withBorder>
+              <Card>
                 <EmptyState message={t('reports.empty')} />
               </Card>
             ) : (
@@ -171,7 +172,7 @@ export function ReportsPage() {
                   </div>
                 </Card>
 
-                <Card withBorder mb="lg">
+                <Card mb="lg">
                   <Text fw={600} mb="md">
                     {t('reports.chartTitle', { base })}
                   </Text>
@@ -200,14 +201,14 @@ export function ReportsPage() {
                   </div>
                 </Card>
 
-                <Card withBorder>
+                <Card>
                   <Group justify="flex-end" mb="sm">
                     <Button variant="light" leftSection={<IconDownload size={16} />} onClick={() => exportCsv(rows, { group, groupColumn, base, from: applied.from, to: applied.to, lang: i18n.language }, t)}>
                       {t('reports.export')}
                     </Button>
                   </Group>
                   <Table.ScrollContainer minWidth={640}>
-                    <Table striped verticalSpacing="sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    <Table striped verticalSpacing="sm">
                       <Table.Thead>
                         <Table.Tr>
                           <Table.Th>{groupColumn}</Table.Th>

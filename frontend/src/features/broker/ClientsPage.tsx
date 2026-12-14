@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { clientsApi } from '../../api'
-import { EmptyState, PAGE_SIZE, PageHeader, PaginationFooter, QueryState } from '../../components/common'
+import { EmptyState, LinkRow, PAGE_SIZE, PageHeader, PaginationFooter, QueryState } from '../../components/common'
 import { ClientFormModal } from './ClientFormModal'
 
 
@@ -38,7 +38,7 @@ export function ClientsPage() {
         }
       />
 
-      <Card withBorder padding="md">
+      <Card padding="md">
         <TextInput
           leftSection={<IconSearch size={16} />}
           placeholder={t('clients.searchPlaceholder')}
@@ -81,13 +81,7 @@ export function ClientsPage() {
                   </Table.Thead>
                   <Table.Tbody>
                     {data?.items.map((c) => (
-                      <Table.Tr
-                        key={c.id}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => navigate(`/broker/clients/${c.id}`)}
-                        tabIndex={0}
-                        onKeyDown={(e) => e.key === 'Enter' && navigate(`/broker/clients/${c.id}`)}
-                      >
+                      <LinkRow key={c.id} to={`/broker/clients/${c.id}`}>
                         <Table.Td fw={500}>{c.name}</Table.Td>
                         <Table.Td>
                           <Badge variant="light" color={c.client_type === 'company' ? 'brass' : 'petrol'}>
@@ -97,7 +91,7 @@ export function ClientsPage() {
                         <Table.Td ff="monospace">{c.identifier}</Table.Td>
                         <Table.Td>{c.email ?? '—'}</Table.Td>
                         <Table.Td>{c.phone ?? '—'}</Table.Td>
-                      </Table.Tr>
+                      </LinkRow>
                     ))}
                   </Table.Tbody>
                 </Table>

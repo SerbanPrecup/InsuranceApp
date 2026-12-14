@@ -1,4 +1,5 @@
 import { DatePickerInput, type DatePickerInputProps } from '@mantine/dates'
+import '@mantine/dates/styles.css'
 import { IconCalendar } from '@tabler/icons-react'
 import 'dayjs/locale/ro'
 import { useTranslation } from 'react-i18next'

@@ -15,7 +15,8 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core'
-import { useDebouncedValue, useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { useDebouncedValue, useDisclosure } from '@mantine/hooks'
+import { useIsPhone } from '../../lib/useIsPhone'
 import {
   IconAlertTriangle,
   IconBuildingSkyscraper,
@@ -30,7 +31,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brokersApi, clientsApi, currenciesApi, policiesApi } from '../../api'
-import { PageHeader, QueryState } from '../../components/common'
+import { ErrorAlert, PageHeader, QueryState } from '../../components/common'
 import { PremiumFacade } from '../../components/PremiumFacade'
 import { DateField } from '../../components/DateField'
 import { errorMessage } from '../../lib/errors'
@@ -40,6 +41,7 @@ import type { Building, Client, PolicyCreate } from '../../types'
 import { BuildingFormModal } from './BuildingFormModal'
 import { ClientFormModal } from './ClientFormModal'
 import classes from './NewPolicyWizard.module.css'
+import { buildingAddress } from '../../lib/options'
 
 /** A big clickable card used to pick a client or a building. */
 function ChoiceCard({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
@@ -53,22 +55,22 @@ function ChoiceCard({ selected, onClick, children }: { selected: boolean; onClic
       className={classes.choice}
       data-selected={selected || undefined}
     >
-      <div>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <div style={{ minWidth: 0 }}>{children}</div>
-          {selected && (
-            <Badge leftSection={<IconCheck size={12} />} variant="filled">
-              {t('wizard.selected')}
-            </Badge>
-          )}
-        </Group>
-      </div>
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <div style={{ minWidth: 0 }}>{children}</div>
+        {selected && (
+          <Badge leftSection={<IconCheck size={12} />} variant="filled">
+            {t('wizard.selected')}
+          </Badge>
+        )}
+      </Group>
     </UnstyledButton>
   )
 }
 
+const STEP_KEYS = ['Client', 'Building', 'Details', 'Summary'] as const
+
 export function NewPolicyWizard() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const fmt = useFormat()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -157,15 +159,16 @@ export function NewPolicyWizard() {
   const create = useMutation({
     mutationFn: async (andActivate: boolean) => {
       const created = await policiesApi.create(payload!)
-      if (!andActivate) return { policy: created, activated: false, activateError: null as unknown }
+      if (!andActivate) return { policy: created }
       try {
         await policiesApi.activate(created.id)
-        return { policy: created, activated: true, activateError: null as unknown }
-      } catch (e) {
-        return { policy: created, activated: false, activateError: e }
+        return { policy: created }
+      } catch (activateError) {
+        return { policy: created, activateError }
       }
     },
-    onSuccess: ({ policy, activated, activateError }) => {
+    onSuccess: ({ policy, activateError }, andActivate) => {
+      const activated = andActivate && !activateError
       qc.invalidateQueries({ queryKey: ['policies'] })
       qc.invalidateQueries({ queryKey: ['client', clientId] })
       if (activateError) handleError(activateError)
@@ -191,8 +194,7 @@ export function NewPolicyWizard() {
 
   // On phones the four labelled steps don't fit on one row: show only the step circles,
   // plus one line naming the current step.
-  const narrow = useMediaQuery('(max-width: 48em)')
-  const STEP_KEYS = ['Client', 'Building', 'Details', 'Summary'] as const
+  const narrow = useIsPhone()
   const stepText = (k: (typeof STEP_KEYS)[number]) =>
     narrow ? {} : { label: t(`wizard.step${k}`), description: t(`wizard.step${k}Desc`) }
 
@@ -200,7 +202,7 @@ export function NewPolicyWizard() {
     <>
       <PageHeader title={t('wizard.title')} subtitle={t('wizard.subtitle')} />
 
-      <Card withBorder p={{ base: 'md', sm: 'xl' }}>
+      <Card p={{ base: 'md', sm: 'xl' }}>
         {narrow && (
           <Text size="sm" c="dimmed" mb="xs" aria-live="polite">
             {t('wizard.stepOf', { n: step + 1, total: 4 })} ·{' '}
@@ -277,9 +279,7 @@ export function NewPolicyWizard() {
                 </Button>
               </Group>
               {selectedClient.error && (
-                <QueryState isLoading={false} error={selectedClient.error} onRetry={selectedClient.refetch}>
-                  {null}
-                </QueryState>
+                <ErrorAlert error={selectedClient.error} onRetry={selectedClient.refetch} />
               )}
               {selectedClient.isLoading && <Loader size="sm" />}
               {selectedClient.data && buildings.length === 0 && (
@@ -291,7 +291,7 @@ export function NewPolicyWizard() {
                 {buildings.map((b: Building) => (
                   <ChoiceCard key={b.id} selected={b.id === buildingId} onClick={() => setBuildingId(b.id)}>
                     <Text fw={600}>
-                      {b.street} {b.number}
+                      {buildingAddress(b)}
                     </Text>
                     <Text size="sm" c="dimmed">
                       {t(`buildingType.${b.building_type}`)} · {t('buildings.insuredValue')}: {fmt.money(b.insured_value)}
@@ -314,9 +314,7 @@ export function NewPolicyWizard() {
               {[brokers, currencies]
                 .filter((q) => q.error)
                 .map((q, i) => (
-                  <QueryState key={i} isLoading={false} error={q.error} onRetry={q.refetch}>
-                    {null}
-                  </QueryState>
+                  <ErrorAlert key={i} error={q.error} onRetry={q.refetch} />
                 ))}
               {brokers.data && activeBrokers.length === 0 && (
                 <Alert color="orange" icon={<IconAlertTriangle />}>
@@ -358,8 +356,7 @@ export function NewPolicyWizard() {
                 required
                 min={0}
                 decimalScale={2}
-                decimalSeparator={i18n.language === 'ro' ? ',' : '.'}
-                thousandSeparator={i18n.language === 'ro' ? '.' : ','}
+                {...fmt.separators}
                 rightSection={<Text size="sm" c="dimmed" pr="sm">{currency?.code}</Text>}
                 rightSectionWidth={60}
                 value={basePremium}
@@ -390,24 +387,24 @@ export function NewPolicyWizard() {
           {/* STEP 4 — SUMMARY */}
           <Stepper.Step {...stepText('Summary')}>
             <SimpleGrid cols={{ base: 1, md: 2 }} mt="lg" spacing="lg">
-              <Card withBorder>
+              <Card>
                 <Stack gap="sm">
                   <SummaryRow label={t('policies.client')} value={selectedClient.data?.name} />
                   <SummaryRow
                     label={t('policies.building')}
-                    value={building ? `${building.street} ${building.number} · ${t(`buildingType.${building.building_type}`)}` : ''}
+                    value={building ? `${buildingAddress(building)} · ${t(`buildingType.${building.building_type}`)}` : ''}
                   />
                   <SummaryRow
                     label={t('policies.broker')}
                     value={activeBrokers.find((b) => String(b.id) === brokerId)?.name}
                   />
                   <SummaryRow label={t('policies.currency')} value={currency ? `${currency.code} · ${currency.name}` : ''} />
-                  <SummaryRow label={t('policies.period')} value={`${fmt.date(startDate)} – ${fmt.date(endDate)}`} />
+                  <SummaryRow label={t('policies.period')} value={fmt.period(startDate, endDate)} />
                 </Stack>
               </Card>
 
-              <Card withBorder>
-                <Title order={2} fz={18} mb="md">
+              <Card>
+                <Title order={2} fz={20} mb="md">
                   {t('wizard.calculation')}
                 </Title>
                 {preview.isFetching && !preview.data ? (

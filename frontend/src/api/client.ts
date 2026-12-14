@@ -85,7 +85,7 @@ export async function getPage<T>(path: string, query?: Query): Promise<Page<T>> 
 }
 
 export async function post<T>(path: string, body?: unknown): Promise<T> {
-  return (await request('POST', path, body ?? undefined)).json()
+  return (await request('POST', path, body)).json()
 }
 
 export async function put<T>(path: string, body: unknown): Promise<T> {

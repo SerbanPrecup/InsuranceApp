@@ -80,7 +80,7 @@ export function CrudPage<T extends { id: number }>({
           </Button>
         }
       />
-      <Card withBorder>
+      <Card>
         <QueryState isLoading={query.isLoading} error={query.error} onRetry={query.refetch}>
           {data && data.items.length === 0 ? (
             <EmptyState

@@ -1,14 +1,15 @@
 import { Alert, Group, Modal, NumberInput, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { IconMapPin } from '@tabler/icons-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { buildingsApi } from '../../api'
 import { GeoSelect } from '../../components/GeoSelect'
 import { emptyGeo, type GeoValue } from '../../lib/geo'
-import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
+import { useSaveMutation } from '../../lib/mutations'
 import { BUILDING_TYPES, RISK_INDICATORS, type Building, type BuildingType } from '../../types'
 import { FormActions } from '../../components/common'
+import { enumOptions } from '../../lib/options'
 
 interface Values {
   geo: GeoValue
@@ -43,7 +44,6 @@ export function BuildingFormModal({
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const handleError = useApiErrorHandler()
   const isEdit = !!building
 
   const form = useForm<Values>({
@@ -67,8 +67,10 @@ export function BuildingFormModal({
     },
   })
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useSaveMutation({
+    form,
+    isEdit,
+    save: (v: Values) => {
       const body = {
         street: v.street,
         number: v.number,
@@ -83,14 +85,12 @@ export function BuildingFormModal({
         ? buildingsApi.update(building.id, body)
         : buildingsApi.create(clientId, { ...body, city_id: Number(v.geo.cityId) })
     },
-    onSuccess: (saved) => {
+    onSaved: (saved) => {
       qc.invalidateQueries({ queryKey: ['client', clientId] })
-      notifySuccess(isEdit ? t('common.saved') : t('common.created'))
       form.reset()
       onSaved?.(saved)
       onClose()
     },
-    onError: (err) => handleError(err, form),
   })
 
   return (
@@ -121,7 +121,7 @@ export function BuildingFormModal({
               label={t('buildings.type')}
               required
               allowDeselect={false}
-              data={BUILDING_TYPES.map((b) => ({ value: b, label: t(`buildingType.${b}`) }))}
+              data={enumOptions(BUILDING_TYPES, 'buildingType', t)}
               {...form.getInputProps('building_type')}
             />
             <Select
@@ -129,7 +129,7 @@ export function BuildingFormModal({
               allowDeselect={false}
               data={[
                 { value: 'none', label: t('riskIndicator.none') },
-                ...RISK_INDICATORS.map((r) => ({ value: r, label: t(`riskIndicator.${r}`) })),
+                ...enumOptions(RISK_INDICATORS, 'riskIndicator', t),
               ]}
               {...form.getInputProps('risk_indicator')}
             />

@@ -59,11 +59,6 @@ export interface Building {
   risk_indicator: RiskIndicator | null
 }
 
-export interface BuildingDetail extends Building {
-  owner: Client
-  city: City
-}
-
 export interface Broker {
   id: number
   broker_code: string

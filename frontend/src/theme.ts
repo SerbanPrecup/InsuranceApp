@@ -72,7 +72,6 @@ export const theme = createTheme({
       h4: { fontSize: '1.0625rem', lineHeight: '1.3' },
     },
   },
-  other: { headingsFont: HEADINGS },
   components: {
     Button: { defaultProps: { radius: 'xl' } },
     Card: { defaultProps: { radius: 'lg', withBorder: true } },
@@ -91,6 +90,10 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--app-rail-text': '#C9D6D1',
     '--app-rail-muted': '#8FA79F',
     '--app-rail-active': 'var(--mantine-color-petrol-7)',
+    '--app-rail-strong': '#fff',
+    '--app-rail-hover': 'rgba(255, 255, 255, 0.06)',
+    '--app-rail-divider': 'rgba(255, 255, 255, 0.08)',
+    '--app-rail-recess': 'rgba(0, 0, 0, 0.22)',
     '--app-headings': HEADINGS,
   },
   light: {

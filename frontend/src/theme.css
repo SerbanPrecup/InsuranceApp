@@ -7,7 +7,7 @@ body {
 
 ::selection {
   background: var(--mantine-color-brass-2);
-  color: #16302b;
+  color: var(--mantine-color-petrol-9);
 }
 
 /* Numbers line up in every column and total. */
@@ -52,13 +52,13 @@ body {
 }
 
 /* Cards: hairline in day; in night, a quiet depth instead of a line. */
-.mantine-Card-root {
+.mantine-Card-root,
+.mantine-Paper-root[data-with-border] {
   border-color: var(--app-line);
 }
 
 [data-mantine-color-scheme='dark'] .mantine-Card-root,
 [data-mantine-color-scheme='dark'] .mantine-Paper-root[data-with-border] {
-  border-color: var(--app-line);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 

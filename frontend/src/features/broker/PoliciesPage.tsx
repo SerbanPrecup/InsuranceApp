@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { policiesApi } from '../../api'
 import { DateField } from '../../components/DateField'
-import { EmptyState, PAGE_SIZE, PageHeader, PaginationFooter, QueryState, StatusBadge } from '../../components/common'
+import { EmptyState, LinkRow, PAGE_SIZE, PageHeader, PaginationFooter, QueryState, StatusBadge } from '../../components/common'
 import { useFormat } from '../../lib/format'
 import { POLICY_STATUSES } from '../../types'
 
@@ -55,7 +55,7 @@ export function PoliciesPage() {
         }
       />
 
-      <Card withBorder padding="md">
+      <Card padding="md">
         <Group justify="space-between" align="flex-end" mb="md" wrap="wrap" gap="md">
           <Chip.Group value={status} onChange={(v) => setFilter('status', v as string)}>
             <Group gap="xs" aria-label={t('policies.filterStatus')}>
@@ -101,19 +101,13 @@ export function PoliciesPage() {
                   </Table.Thead>
                   <Table.Tbody>
                     {data?.items.map((p) => (
-                      <Table.Tr
-                        key={p.id}
-                        style={{ cursor: 'pointer' }}
-                        tabIndex={0}
-                        onClick={() => navigate(`/broker/policies/${p.id}`)}
-                        onKeyDown={(e) => e.key === 'Enter' && navigate(`/broker/policies/${p.id}`)}
-                      >
+                      <LinkRow key={p.id} to={`/broker/policies/${p.id}`}>
                         <Table.Td ff="monospace">{p.policy_number}</Table.Td>
                         <Table.Td>
                           <StatusBadge status={p.status} />
                         </Table.Td>
                         <Table.Td>
-                          {fmt.date(p.start_date)} – {fmt.date(p.end_date)}
+                          {fmt.period(p.start_date, p.end_date)}
                         </Table.Td>
                         <Table.Td ta="right" c="dimmed">
                           {fmt.money(p.base_premium)}
@@ -121,7 +115,7 @@ export function PoliciesPage() {
                         <Table.Td ta="right" fw={600}>
                           {fmt.money(p.final_premium)}
                         </Table.Td>
-                      </Table.Tr>
+                      </LinkRow>
                     ))}
                   </Table.Tbody>
                 </Table>

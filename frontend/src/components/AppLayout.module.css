@@ -57,7 +57,7 @@
   font-weight: 600;
   font-size: 18px;
   line-height: 1.1;
-  color: #fff;
+  color: var(--app-rail-strong);
 }
 
 .brandTag {
@@ -75,7 +75,7 @@
 
 /* Role switch: a recessed band in the rail; the selected side is a lit window. */
 .role {
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--app-rail-recess);
 }
 
 .roleIndicator {
@@ -116,13 +116,13 @@
   transition: background-color 120ms ease-out, color 120ms ease-out;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #fff;
+    background: var(--app-rail-hover);
+    color: var(--app-rail-strong);
   }
 
   &[data-active] {
     background: var(--app-rail-active);
-    color: #fff;
+    color: var(--app-rail-strong);
   }
 
   &[data-active] svg {
@@ -138,5 +138,5 @@
 .railFoot {
   margin-top: auto;
   padding: 12px 6px 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--app-rail-divider);
 }

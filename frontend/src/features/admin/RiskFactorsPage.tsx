@@ -1,15 +1,18 @@
-import { Badge, Group, NumberInput, Select, Stack, Text } from '@mantine/core'
+import { Badge, Group, Select, Stack, Text } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { geographyApi, riskFactorsApi } from '../../api'
 import { GeoSelect } from '../../components/GeoSelect'
 import { emptyGeo, type GeoValue } from '../../lib/geo'
 import { fromPercentInput, toPercentInput, useFormat } from '../../lib/format'
-import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
+import { useSaveMutation } from '../../lib/mutations'
 import { BUILDING_TYPES, RISK_LEVELS, type RiskFactor, type RiskFactorLevel } from '../../types'
 import { FormActions } from '../../components/common'
+import { PercentInput } from '../../components/PercentInput'
+import { percentRule } from '../../lib/validators'
 import { CrudPage } from './CrudPage'
+import { enumOptions } from '../../lib/options'
 
 /** Shows a human-readable name for a risk factor's reference_id (a geo id or a building type). */
 function RiskReference({ level, reference }: { level: RiskFactorLevel; reference: string }) {
@@ -101,9 +104,18 @@ export function RiskFactorsPage() {
   )
 }
 
+/** The id the chosen level points at: a building type or the matching geo id. */
+const referenceOf = (v: { level: RiskFactorLevel; building_type: string; geo: GeoValue }) =>
+  v.level === 'building_type'
+    ? v.building_type
+    : v.level === 'country'
+      ? v.geo.countryId
+      : v.level === 'county'
+        ? v.geo.countyId
+        : v.geo.cityId
+
 function RiskFactorForm({ factor, done }: { factor: RiskFactor | null; done: () => void }) {
   const { t } = useTranslation()
-  const handleError = useApiErrorHandler()
   const isEdit = !!factor
 
   const form = useForm({
@@ -117,33 +129,21 @@ function RiskFactorForm({ factor, done }: { factor: RiskFactor | null; done: () 
     validate: {
       reference_id: (_, v) => {
         if (isEdit || v.level === 'building_type') return null
-        const ref = v.level === 'country' ? v.geo.countryId : v.level === 'county' ? v.geo.countyId : v.geo.cityId
-        return ref ? null : t('errors.required')
+        return referenceOf(v) ? null : t('errors.required')
       },
-      adjustment_percentage: (v) =>
-        v === '' ? t('errors.required') : v < -100 || v > 100 ? t('errors.percentRange') : null,
+      adjustment_percentage: percentRule(t),
     },
   })
 
-  const save = useMutation({
-    mutationFn: (v: typeof form.values) => {
+  const save = useSaveMutation({
+    form,
+    isEdit,
+    onSaved: done,
+    save: (v: typeof form.values) => {
       const adjustment_percentage = fromPercentInput(v.adjustment_percentage)
       if (isEdit) return riskFactorsApi.update(factor.id, { adjustment_percentage })
-      const reference_id =
-        v.level === 'building_type'
-          ? v.building_type
-          : v.level === 'country'
-            ? v.geo.countryId
-            : v.level === 'county'
-              ? v.geo.countyId
-              : v.geo.cityId
-      return riskFactorsApi.create({ level: v.level, reference_id, adjustment_percentage })
+      return riskFactorsApi.create({ level: v.level, reference_id: referenceOf(v), adjustment_percentage })
     },
-    onSuccess: () => {
-      notifySuccess(isEdit ? t('common.saved') : t('common.created'))
-      done()
-    },
-    onError: (e) => handleError(e, form),
   })
 
   const level = form.values.level
@@ -166,7 +166,7 @@ function RiskFactorForm({ factor, done }: { factor: RiskFactor | null; done: () 
               label={t('riskFactors.level')}
               required
               allowDeselect={false}
-              data={RISK_LEVELS.map((l) => ({ value: l, label: t(`riskLevel.${l}`) }))}
+              data={enumOptions(RISK_LEVELS, 'riskLevel', t)}
               value={level}
               onChange={(v) => {
                 form.setFieldValue('level', v as RiskFactorLevel)
@@ -179,7 +179,7 @@ function RiskFactorForm({ factor, done }: { factor: RiskFactor | null; done: () 
                 label={t('riskLevel.building_type')}
                 required
                 allowDeselect={false}
-                data={BUILDING_TYPES.map((b) => ({ value: b, label: t(`buildingType.${b}`) }))}
+                data={enumOptions(BUILDING_TYPES, 'buildingType', t)}
                 {...form.getInputProps('building_type')}
               />
             ) : (
@@ -196,14 +196,8 @@ function RiskFactorForm({ factor, done }: { factor: RiskFactor | null; done: () 
             )}
           </>
         )}
-        <NumberInput
+        <PercentInput
           label={t('riskFactors.adjustment')}
-          description={t('common.percentHint')}
-          required
-          min={-100}
-          max={100}
-          decimalScale={2}
-          suffix=" %"
           data-autofocus
           {...form.getInputProps('adjustment_percentage')}
         />

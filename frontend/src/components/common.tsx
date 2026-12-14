@@ -1,8 +1,10 @@
-import { Alert, Badge, Button, Center, Group, Loader, Pagination, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Badge, Button, Center, Group, Loader, Pagination, Stack, Table, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconAlertTriangle, IconInbox } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '../lib/errors'
+import { STATUS_COLORS } from '../lib/status'
 import type { PolicyStatus } from '../types'
 
 export function PageHeader({
@@ -35,13 +37,6 @@ export function PageHeader({
       {action}
     </Group>
   )
-}
-
-const STATUS_COLORS: Record<PolicyStatus, string> = {
-  draft: 'gray',
-  active: 'petrol',
-  cancelled: 'red',
-  expired: 'brass',
 }
 
 export function StatusBadge({ status }: { status: PolicyStatus }) {
@@ -86,6 +81,23 @@ export function EmptyState({ message, action }: { message: string; action?: Reac
   )
 }
 
+/** A red alert for a failed request, with an optional retry button. */
+export function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Alert color="red" icon={<IconAlertTriangle />} title={t('errors.title')}>
+      <Stack gap="xs" align="flex-start">
+        <Text size="sm">{errorMessage(error, t)}</Text>
+        {onRetry && (
+          <Button size="xs" variant="light" color="red" onClick={onRetry}>
+            {t('common.retry')}
+          </Button>
+        )}
+      </Stack>
+    </Alert>
+  )
+}
+
 /** Renders loading / error states for a query, then the children. */
 export function QueryState({
   isLoading,
@@ -98,26 +110,13 @@ export function QueryState({
   onRetry?: () => void
   children: ReactNode
 }) {
-  const { t } = useTranslation()
   if (isLoading)
     return (
       <Center py={48}>
         <Loader />
       </Center>
     )
-  if (error)
-    return (
-      <Alert color="red" icon={<IconAlertTriangle />} title={t('errors.title')}>
-        <Stack gap="xs" align="flex-start">
-          <Text size="sm">{errorMessage(error, t)}</Text>
-          {onRetry && (
-            <Button size="xs" variant="light" color="red" onClick={onRetry}>
-              {t('common.retry')}
-            </Button>
-          )}
-        </Stack>
-      </Alert>
-    )
+  if (error) return <ErrorAlert error={error} onRetry={onRetry} />
   return <>{children}</>
 }
 
@@ -171,5 +170,20 @@ export function FormActions({ loading, onCancel }: { loading: boolean; onCancel:
         {t('common.save')}
       </Button>
     </Group>
+  )
+}
+
+/** A table row that opens `to` on click or Enter. */
+export function LinkRow({ to, children }: { to: string; children: ReactNode }) {
+  const navigate = useNavigate()
+  return (
+    <Table.Tr
+      style={{ cursor: 'pointer' }}
+      tabIndex={0}
+      onClick={() => navigate(to)}
+      onKeyDown={(e) => e.key === 'Enter' && navigate(to)}
+    >
+      {children}
+    </Table.Tr>
   )
 }

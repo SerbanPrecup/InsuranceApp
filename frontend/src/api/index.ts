@@ -2,7 +2,6 @@ import { get, getPage, post, put } from './client'
 import type {
   Broker,
   Building,
-  BuildingDetail,
   City,
   Client,
   ClientDetail,
@@ -49,7 +48,6 @@ export const clientsApi = {
 }
 
 export const buildingsApi = {
-  get: (id: number) => get<BuildingDetail>(`${B}/buildings/${id}`),
   create: (clientId: number, body: Record<string, unknown>) =>
     post<Building>(`${B}/clients/${clientId}/buildings`, body),
   update: (id: number, body: Record<string, unknown>) => put<Building>(`${B}/buildings/${id}`, body),

@@ -1,9 +1,8 @@
 import { NumberInput, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { currenciesApi } from '../../api'
-import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
+import { useSaveMutation } from '../../lib/mutations'
 import type { Currency } from '../../types'
 import { FormActions } from '../../components/common'
 import { CrudPage } from './CrudPage'
@@ -28,7 +27,6 @@ export function CurrenciesPage() {
 
 function CurrencyForm({ currency, done }: { currency: Currency | null; done: () => void }) {
   const { t } = useTranslation()
-  const handleError = useApiErrorHandler()
   const form = useForm({
     initialValues: {
       code: currency?.code ?? '',
@@ -42,16 +40,14 @@ function CurrencyForm({ currency, done }: { currency: Currency | null; done: () 
     },
   })
 
-  const save = useMutation({
-    mutationFn: (v: typeof form.values) => {
+  const save = useSaveMutation({
+    form,
+    isEdit: !!currency,
+    onSaved: done,
+    save: (v: typeof form.values) => {
       const body = { code: v.code.toUpperCase(), name: v.name, exchange_rate_to_base: String(v.exchange_rate_to_base) }
       return currency ? currenciesApi.update(currency.id, body) : currenciesApi.create(body)
     },
-    onSuccess: () => {
-      notifySuccess(currency ? t('common.saved') : t('common.created'))
-      done()
-    },
-    onError: (e) => handleError(e, form),
   })
 
   return (

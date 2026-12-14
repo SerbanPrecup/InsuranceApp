@@ -1,14 +1,16 @@
-import { NumberInput, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
+import { Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { feesApi } from '../../api'
 import { fromPercentInput, toPercentInput, useFormat } from '../../lib/format'
-import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
+import { useSaveMutation } from '../../lib/mutations'
 import { FEE_TYPES, type FeeConfiguration, type FeeType } from '../../types'
 import { FormActions } from '../../components/common'
+import { PercentInput } from '../../components/PercentInput'
+import { percentRule } from '../../lib/validators'
 import { DateField } from '../../components/DateField'
 import { CrudPage } from './CrudPage'
+import { enumOptions } from '../../lib/options'
 
 export function FeesPage() {
   const { t } = useTranslation()
@@ -28,7 +30,7 @@ export function FeesPage() {
           render: (f) =>
             !f.effective_from && !f.effective_to
               ? t('fees.always')
-              : `${f.effective_from ? fmt.date(f.effective_from) : '…'} – ${f.effective_to ? fmt.date(f.effective_to) : '…'}`,
+              : fmt.period(f.effective_from, f.effective_to),
         },
       ]}
       renderForm={(row, done) => <FeeForm fee={row} done={done} />}
@@ -38,7 +40,6 @@ export function FeesPage() {
 
 function FeeForm({ fee, done }: { fee: FeeConfiguration | null; done: () => void }) {
   const { t } = useTranslation()
-  const handleError = useApiErrorHandler()
   const form = useForm({
     initialValues: {
       name: fee?.name ?? '',
@@ -49,14 +50,17 @@ function FeeForm({ fee, done }: { fee: FeeConfiguration | null; done: () => void
     },
     validate: {
       name: (v) => (v.trim() ? null : t('errors.required')),
-      percentage: (v) => (v === '' ? t('errors.required') : v < -100 || v > 100 ? t('errors.percentRange') : null),
+      percentage: percentRule(t),
       effective_to: (v, values) =>
         v && values.effective_from && v < values.effective_from ? t('errors.endAfterStart') : null,
     },
   })
 
-  const save = useMutation({
-    mutationFn: (v: typeof form.values) => {
+  const save = useSaveMutation({
+    form,
+    isEdit: !!fee,
+    onSaved: done,
+    save: (v: typeof form.values) => {
       const body: Record<string, unknown> = {
         name: v.name,
         fee_type: v.fee_type,
@@ -66,11 +70,6 @@ function FeeForm({ fee, done }: { fee: FeeConfiguration | null; done: () => void
       if (v.effective_to) body.effective_to = v.effective_to
       return fee ? feesApi.update(fee.id, body) : feesApi.create(body)
     },
-    onSuccess: () => {
-      notifySuccess(fee ? t('common.saved') : t('common.created'))
-      done()
-    },
-    onError: (e) => handleError(e, form),
   })
 
   return (
@@ -81,19 +80,10 @@ function FeeForm({ fee, done }: { fee: FeeConfiguration | null; done: () => void
           label={t('fees.type')}
           required
           allowDeselect={false}
-          data={FEE_TYPES.map((f) => ({ value: f, label: t(`feeType.${f}`) }))}
+          data={enumOptions(FEE_TYPES, 'feeType', t)}
           {...form.getInputProps('fee_type')}
         />
-        <NumberInput
-          label={t('fees.percentage')}
-          description={t('common.percentHint')}
-          required
-          min={-100}
-          max={100}
-          decimalScale={2}
-          suffix=" %"
-          {...form.getInputProps('percentage')}
-        />
+        <PercentInput label={t('fees.percentage')} {...form.getInputProps('percentage')} />
         <SimpleGrid cols={2}>
           <DateField
             label={t('fees.effectiveFrom')}

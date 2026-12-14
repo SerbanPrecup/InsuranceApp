@@ -1,9 +1,10 @@
 import { Group, Modal, SegmentedControl, Stack, TextInput, Text } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { clientsApi } from '../../api'
-import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
+import { useSaveMutation } from '../../lib/mutations'
+import { isEmail } from '../../lib/validators'
 import type { Client, ClientType } from '../../types'
 import { FormActions } from '../../components/common'
 
@@ -30,7 +31,6 @@ export function ClientFormModal({
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
-  const handleError = useApiErrorHandler()
   const isEdit = !!client
 
   const form = useForm<Values>({
@@ -45,26 +45,26 @@ export function ClientFormModal({
     validate: {
       name: (v) => (v.trim() ? null : t('errors.required')),
       identifier: (v) => (isEdit || v.trim() ? null : t('errors.required')),
-      email: (v) => (!v || /^\S+@\S+\.\S+$/.test(v) ? null : t('errors.email')),
+      email: (v) => (isEmail(v) ? null : t('errors.email')),
     },
   })
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useSaveMutation({
+    form,
+    isEdit,
+    save: (v: Values) => {
       const optional = { email: v.email || null, phone: v.phone || null, address: v.address || null }
       return isEdit
         ? clientsApi.update(client.id, { name: v.name, ...optional })
         : clientsApi.create({ client_type: v.client_type, name: v.name, identifier: v.identifier, ...optional })
     },
-    onSuccess: (saved) => {
+    onSaved: (saved) => {
       qc.invalidateQueries({ queryKey: ['clients'] })
       qc.invalidateQueries({ queryKey: ['client', saved.id] })
-      notifySuccess(isEdit ? t('common.saved') : t('common.created'))
       form.reset()
       onSaved?.(saved)
       onClose()
     },
-    onError: (err) => handleError(err, form),
   })
 
   const company = form.values.client_type === 'company'

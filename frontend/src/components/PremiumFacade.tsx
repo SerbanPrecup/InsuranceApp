@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useFormat } from '../lib/format'
 import classes from './PremiumFacade.module.css'
 
-export interface FacadeFloor {
+interface FacadeFloor {
   label: string
   /** Fraction of the base premium (0.05 = +5 %). May be negative. */
   fraction: number
@@ -14,9 +14,8 @@ interface Props {
   final: number
   currency: string
   floors: FacadeFloor[]
-  /** Rate to the base currency; when given and not 1, the final premium is also shown in `baseCode`. */
+  /** Rate to the base currency (RON); when given and not 1, the final premium is also shown in RON. */
   rateToBase?: number
-  baseCode?: string
 }
 
 /**
@@ -24,7 +23,7 @@ interface Props {
  * each adjustment a storey (recessed when it lowers the premium), the final premium the roof line.
  * Bars share one scale, so the drawing is an exact chart, not decoration.
  */
-export function PremiumFacade({ base, final, currency, floors, rateToBase, baseCode = 'RON' }: Props) {
+export function PremiumFacade({ base, final, currency, floors, rateToBase }: Props) {
   const { t } = useTranslation()
   const fmt = useFormat()
   const scale = Math.max(base, final, 1)
@@ -78,7 +77,7 @@ export function PremiumFacade({ base, final, currency, floors, rateToBase, baseC
       <Text size="sm" c="dimmed" className={classes.formula}>
         {fmt.money(base)} × (1 {totalFraction < 0 ? '−' : '+'} {fmt.percent(Math.abs(totalFraction))}) ={' '}
         {fmt.money(final, currency)}
-        {rateToBase && rateToBase !== 1 ? ` · ≈ ${fmt.money(final * rateToBase, baseCode)}` : ''}
+        {rateToBase && rateToBase !== 1 ? ` · ≈ ${fmt.money(final * rateToBase, 'RON')}` : ''}
       </Text>
 
       <div className={classes.total}>

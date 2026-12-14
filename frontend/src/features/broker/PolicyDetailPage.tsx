@@ -30,12 +30,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { policiesApi } from '../../api'
 import { Field, PageHeader, QueryState, StatusBadge } from '../../components/common'
+import { STATUS_COLORS } from '../../lib/status'
 import { PremiumFacade } from '../../components/PremiumFacade'
 import { useFormat } from '../../lib/format'
 import { notifySuccess, useApiErrorHandler } from '../../lib/mutations'
-import type { PolicyDetail, PolicyStatus } from '../../types'
-
-const HINT_COLOR: Record<PolicyStatus, string> = { draft: 'gray', active: 'petrol', expired: 'brass', cancelled: 'red' }
+import type { PolicyDetail } from '../../types'
+import { buildingAddress } from '../../lib/options'
 
 export function PolicyDetailPage() {
   const { t } = useTranslation()
@@ -96,7 +96,7 @@ export function PolicyDetailPage() {
             <PageHeader
               title={policy.policy_number}
               badge={<StatusBadge status={policy.status} />}
-              subtitle={`${policy.client.name} · ${policy.building.street} ${policy.building.number} · ${t(`buildingType.${policy.building.building_type}`)}`}
+              subtitle={`${policy.client.name} · ${buildingAddress(policy.building)} · ${t(`buildingType.${policy.building.building_type}`)}`}
               action={
                 <Group>
                   {policy.status === 'draft' && (
@@ -113,7 +113,7 @@ export function PolicyDetailPage() {
               }
             />
 
-            <Alert color={HINT_COLOR[policy.status]} variant="light" radius="md" icon={<IconInfoCircle />} mb="xl">
+            <Alert color={STATUS_COLORS[policy.status]} variant="light" radius="md" icon={<IconInfoCircle />} mb="xl">
               {t(`policies.hint${policy.status[0].toUpperCase()}${policy.status.slice(1)}`)}
             </Alert>
 
@@ -160,10 +160,10 @@ export function PolicyDetailPage() {
                         </Anchor>
                       </Field>
                       <Field label={t('policies.period')}>
-                        {fmt.date(policy.start_date)} – {fmt.date(policy.end_date)}
+                        {fmt.period(policy.start_date, policy.end_date)}
                       </Field>
                       <Field label={t('policies.building')}>
-                        {policy.building.street} {policy.building.number}
+                        {buildingAddress(policy.building)}
                       </Field>
                       <Field label={t('buildings.insuredValue')}>{fmt.money(policy.building.insured_value)}</Field>
                       <Field label={t('policies.broker')}>

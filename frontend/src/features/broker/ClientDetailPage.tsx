@@ -5,11 +5,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { clientsApi } from '../../api'
-import { EmptyState, Field, PageHeader, QueryState, StatusBadge } from '../../components/common'
+import { EmptyState, Field, LinkRow, PageHeader, QueryState, StatusBadge } from '../../components/common'
 import { useFormat } from '../../lib/format'
 import type { Building } from '../../types'
 import { BuildingFormModal } from './BuildingFormModal'
 import { ClientFormModal } from './ClientFormModal'
+import { buildingAddress } from '../../lib/options'
 
 export function ClientDetailPage() {
   const { t } = useTranslation()
@@ -63,7 +64,7 @@ export function ClientDetailPage() {
               </Tabs.List>
 
               <Tabs.Panel value="info">
-                <Card withBorder>
+                <Card>
                   <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
                     <Field label={company ? t('clients.identifierCompany') : t('clients.identifier')}>
                       {client.identifier}
@@ -76,7 +77,7 @@ export function ClientDetailPage() {
               </Tabs.Panel>
 
               <Tabs.Panel value="buildings">
-                <Card withBorder>
+                <Card>
                   <Group justify="flex-end" mb="sm">
                     <Button
                       variant="light"
@@ -106,7 +107,7 @@ export function ClientDetailPage() {
                               <Table.Td>
                                 <Group gap="xs" wrap="nowrap">
                                   <IconBuildingSkyscraper size={18} color="var(--mantine-color-dimmed)" />
-                                  {b.street} {b.number}
+                                  {buildingAddress(b)}
                                 </Group>
                               </Table.Td>
                               <Table.Td>{t(`buildingType.${b.building_type}`)}</Table.Td>
@@ -140,7 +141,7 @@ export function ClientDetailPage() {
               </Tabs.Panel>
 
               <Tabs.Panel value="policies">
-                <Card withBorder>
+                <Card>
                   {client.policies.length === 0 ? (
                     <EmptyState message={t('policies.empty')} />
                   ) : (
@@ -155,20 +156,16 @@ export function ClientDetailPage() {
                       </Table.Thead>
                       <Table.Tbody>
                         {client.policies.map((p) => (
-                          <Table.Tr
-                            key={p.id}
-                            style={{ cursor: 'pointer' }}
-                            onClick={() => navigate(`/broker/policies/${p.id}`)}
-                          >
+                          <LinkRow key={p.id} to={`/broker/policies/${p.id}`}>
                             <Table.Td ff="monospace">{p.policy_number}</Table.Td>
                             <Table.Td>
                               <StatusBadge status={p.status} />
                             </Table.Td>
                             <Table.Td>
-                              {fmt.date(p.start_date)} – {fmt.date(p.end_date)}
+                              {fmt.period(p.start_date, p.end_date)}
                             </Table.Td>
                             <Table.Td ta="right">{fmt.money(p.final_premium)}</Table.Td>
-                          </Table.Tr>
+                          </LinkRow>
                         ))}
                       </Table.Tbody>
                     </Table>

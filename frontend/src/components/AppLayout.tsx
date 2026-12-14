@@ -1,5 +1,6 @@
 import { AppShell, Burger, Group, SegmentedControl, Text, UnstyledButton } from '@mantine/core'
-import { useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { useDisclosure } from '@mantine/hooks'
+import { useIsPhone } from '../lib/useIsPhone'
 import {
   IconAlertTriangle,
   IconCalculator,
@@ -43,7 +44,7 @@ export function AppLayout() {
   const [opened, { toggle, close }] = useDisclosure()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const phone = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false })
+  const phone = useIsPhone()
 
   const role: Role = pathname.startsWith('/admin') ? 'admin' : 'broker'
   const menu = MENUS[role]

@@ -1,31 +1,53 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
-import { BrokersPage } from './features/admin/BrokersPage'
-import { CurrenciesPage } from './features/admin/CurrenciesPage'
-import { FeesPage } from './features/admin/FeesPage'
-import { ReportsPage } from './features/admin/ReportsPage'
-import { RiskFactorsPage } from './features/admin/RiskFactorsPage'
-import { ClientDetailPage } from './features/broker/ClientDetailPage'
-import { ClientsPage } from './features/broker/ClientsPage'
-import { NewPolicyWizard } from './features/broker/NewPolicyWizard'
-import { PoliciesPage } from './features/broker/PoliciesPage'
-import { PolicyDetailPage } from './features/broker/PolicyDetailPage'
 
+// Pages load on first visit, so heavy dependencies (Recharts, the date pickers)
+// stay out of the initial bundle.
 export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
       { index: true, element: <Navigate to="/broker/clients" replace /> },
-      { path: 'broker/clients', element: <ClientsPage /> },
-      { path: 'broker/clients/:id', element: <ClientDetailPage /> },
-      { path: 'broker/policies', element: <PoliciesPage /> },
-      { path: 'broker/policies/new', element: <NewPolicyWizard /> },
-      { path: 'broker/policies/:id', element: <PolicyDetailPage /> },
-      { path: 'admin/reports', element: <ReportsPage /> },
-      { path: 'admin/brokers', element: <BrokersPage /> },
-      { path: 'admin/currencies', element: <CurrenciesPage /> },
-      { path: 'admin/fees', element: <FeesPage /> },
-      { path: 'admin/risk-factors', element: <RiskFactorsPage /> },
+      {
+        path: 'broker/clients',
+        lazy: () => import('./features/broker/ClientsPage').then((m) => ({ Component: m.ClientsPage })),
+      },
+      {
+        path: 'broker/clients/:id',
+        lazy: () => import('./features/broker/ClientDetailPage').then((m) => ({ Component: m.ClientDetailPage })),
+      },
+      {
+        path: 'broker/policies',
+        lazy: () => import('./features/broker/PoliciesPage').then((m) => ({ Component: m.PoliciesPage })),
+      },
+      {
+        path: 'broker/policies/new',
+        lazy: () => import('./features/broker/NewPolicyWizard').then((m) => ({ Component: m.NewPolicyWizard })),
+      },
+      {
+        path: 'broker/policies/:id',
+        lazy: () => import('./features/broker/PolicyDetailPage').then((m) => ({ Component: m.PolicyDetailPage })),
+      },
+      {
+        path: 'admin/reports',
+        lazy: () => import('./features/admin/ReportsPage').then((m) => ({ Component: m.ReportsPage })),
+      },
+      {
+        path: 'admin/brokers',
+        lazy: () => import('./features/admin/BrokersPage').then((m) => ({ Component: m.BrokersPage })),
+      },
+      {
+        path: 'admin/currencies',
+        lazy: () => import('./features/admin/CurrenciesPage').then((m) => ({ Component: m.CurrenciesPage })),
+      },
+      {
+        path: 'admin/fees',
+        lazy: () => import('./features/admin/FeesPage').then((m) => ({ Component: m.FeesPage })),
+      },
+      {
+        path: 'admin/risk-factors',
+        lazy: () => import('./features/admin/RiskFactorsPage').then((m) => ({ Component: m.RiskFactorsPage })),
+      },
       { path: '*', element: <Navigate to="/broker/clients" replace /> },
     ],
   },
