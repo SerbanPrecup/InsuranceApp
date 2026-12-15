@@ -6,9 +6,10 @@ from app.repositories.building_repository import BuildingRepository
 from app.repositories.client_repository import ClientRepository
 from app.repositories.geography_repository import GeographyRepository
 from app.services.base import commit_or_raise, to_limit_offset
-from app.services.errors import ValidationError, NotFoundError
+from app.services.errors import ConflictError, NotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
+BUILDING_HAS_POLICIES = "Building has policies and cannot be deleted."
 PLAIN_UPDATE_FIELDS = (
     "street",
     "number",
@@ -98,6 +99,21 @@ class BuildingService:
             list(data.keys()),
         )
         return building
+
+    def delete_building(self, building_id: int) -> None:
+        """Delete a building; refused once it has policies."""
+        building = self.get_building_by_id(building_id)
+        if self.repo.has_policies(building_id):
+            logger.info(
+                "Delete building refused: building has policies "
+                "building_id=%s",
+                building_id,
+            )
+            raise ConflictError("policies", BUILDING_HAS_POLICIES)
+
+        self.repo.delete(building)
+        commit_or_raise(self.session, "Building", "deleted")
+        logger.info("Deleted building id=%s", building_id)
 
     def _ensure_owner_unchanged(self, building_id: int, data: dict) -> None:
         if "owner_id" not in data:

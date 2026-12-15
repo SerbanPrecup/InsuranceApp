@@ -20,6 +20,7 @@ class PlainPolicySchema(Schema):
     id = fields.Int(dump_only=True)
     policy_number = fields.Str(dump_only=True)
     status = fields.Function(lambda obj: obj.status.value, dump_only=True)
+    building_id = fields.Int(dump_only=True)
     start_date = fields.Date(dump_only=True)
     end_date = fields.Date(dump_only=True)
     base_premium = fields.Decimal(as_string=True, dump_only=True)

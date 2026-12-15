@@ -49,7 +49,8 @@
     "created": "Înregistrarea a fost creată",
     "confirm": "Confirmă",
     "retry": "Încearcă din nou",
-    "percentHint": "Introdu procentul, de ex. 10 pentru 10%"
+    "percentHint": "Introdu procentul, de ex. 10 pentru 10%",
+    "delete": "Șterge"
   },
   "errors": {
     "title": "A apărut o problemă",
@@ -62,7 +63,8 @@
     "percentRange": "Trebuie să fie între -100% și 100%",
     "commissionRange": "Trebuie să fie între 0% și 100%",
     "endAfterStart": "Data de sfârșit trebuie să fie după data de început",
-    "notInPast": "Data nu poate fi în trecut"
+    "notInPast": "Data nu poate fi în trecut",
+    "hasPolicies": "Are polițe emise, așa că nu poate fi șters. Polițele rămân în istoric."
   },
   "status": {
     "draft": "Ciornă",
@@ -123,7 +125,10 @@
     "address": "Adresă",
     "tabInfo": "Date client",
     "tabBuildings": "Clădiri ({{count}})",
-    "tabPolicies": "Polițe ({{count}})"
+    "tabPolicies": "Polițe ({{count}})",
+    "delete": "Șterge clientul",
+    "deleteConfirm": "Ștergi clientul „{{name}}” și toate clădirile lui? Acțiunea nu poate fi anulată.",
+    "deleted": "Clientul a fost șters"
   },
   "buildings": {
     "new": "Clădire nouă",
@@ -138,7 +143,10 @@
     "surfaceArea": "Suprafață (m²)",
     "insuredValue": "Valoare asigurată",
     "risk": "Risc special",
-    "locationLocked": "Localitatea nu mai poate fi schimbată după salvare"
+    "locationLocked": "Localitatea nu mai poate fi schimbată după salvare",
+    "delete": "Șterge clădirea",
+    "deleteConfirm": "Ștergi clădirea de la {{address}}? Acțiunea nu poate fi anulată.",
+    "deleted": "Clădirea a fost ștearsă"
   },
   "policies": {
     "title": "Polițe",

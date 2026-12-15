@@ -49,7 +49,8 @@
     "created": "Record created",
     "confirm": "Confirm",
     "retry": "Try again",
-    "percentHint": "Enter the percentage, e.g. 10 for 10%"
+    "percentHint": "Enter the percentage, e.g. 10 for 10%",
+    "delete": "Delete"
   },
   "errors": {
     "title": "Something went wrong",
@@ -62,7 +63,8 @@
     "percentRange": "Must be between -100% and 100%",
     "commissionRange": "Must be between 0% and 100%",
     "endAfterStart": "End date must be after the start date",
-    "notInPast": "Date cannot be in the past"
+    "notInPast": "Date cannot be in the past",
+    "hasPolicies": "It has issued policies, so it cannot be deleted. The policies stay on record."
   },
   "status": {
     "draft": "Draft",
@@ -123,7 +125,10 @@
     "address": "Address",
     "tabInfo": "Client details",
     "tabBuildings": "Buildings ({{count}})",
-    "tabPolicies": "Policies ({{count}})"
+    "tabPolicies": "Policies ({{count}})",
+    "delete": "Delete client",
+    "deleteConfirm": "Delete the client “{{name}}” and all of their buildings? This cannot be undone.",
+    "deleted": "The client was deleted"
   },
   "buildings": {
     "new": "New building",
@@ -138,7 +143,10 @@
     "surfaceArea": "Surface (m²)",
     "insuredValue": "Insured value",
     "risk": "Special risk",
-    "locationLocked": "The location cannot be changed after saving"
+    "locationLocked": "The location cannot be changed after saving",
+    "delete": "Delete building",
+    "deleteConfirm": "Delete the building at {{address}}? This cannot be undone.",
+    "deleted": "The building was deleted"
   },
   "policies": {
     "title": "Policies",

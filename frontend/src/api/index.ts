@@ -1,4 +1,4 @@
-import { get, getPage, post, put } from './client'
+import { del, get, getPage, post, put } from './client'
 import type {
   Broker,
   Building,
@@ -45,12 +45,16 @@ export const clientsApi = {
   get: (id: number) => get<ClientDetail>(`${B}/clients/${id}`),
   create: (body: Partial<Client>) => post<Client>(`${B}/clients`, body),
   update: (id: number, body: Partial<Client>) => put<Client>(`${B}/clients/${id}`, body),
+  /** Also deletes the client's buildings; refused (409) once the client has policies. */
+  remove: (id: number) => del(`${B}/clients/${id}`),
 }
 
 export const buildingsApi = {
   create: (clientId: number, body: Record<string, unknown>) =>
     post<Building>(`${B}/clients/${clientId}/buildings`, body),
   update: (id: number, body: Record<string, unknown>) => put<Building>(`${B}/buildings/${id}`, body),
+  /** Refused (409) once the building has policies. */
+  remove: (id: number) => del(`${B}/buildings/${id}`),
 }
 
 export const policiesApi = {

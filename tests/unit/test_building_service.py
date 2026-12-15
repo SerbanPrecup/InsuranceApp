@@ -3,7 +3,7 @@ from unittest.mock import Mock
 from sqlalchemy.exc import IntegrityError
 
 from app.services.building_service import BuildingService
-from app.services.errors import ValidationError, NotFoundError
+from app.services.errors import ConflictError, NotFoundError, ValidationError
 from app.models.building import BuildingModel, BuildingType, RiskIndicator
 from app.repositories.building_repository import BuildingRepository
 from app.repositories.client_repository import ClientRepository
@@ -282,3 +282,38 @@ def test_update_building_integrity_error_rollbacks():
         svc.update_building(existing.id, {"street": "X"})
 
     session.rollback.assert_called_once()
+
+
+def test_delete_building_refused_when_it_has_policies():
+    session = Mock()
+    repo = Mock(spec=BuildingRepository)
+    repo.get_by_id.return_value = make_dummy_building()
+    repo.has_policies.return_value = True
+
+    svc = BuildingService(session, repo=repo)
+
+    with pytest.raises(ConflictError):
+        svc.delete_building(1)
+    repo.delete.assert_not_called()
+    session.commit.assert_not_called()
+
+
+def test_delete_building_without_policies():
+    session = Mock()
+    repo = Mock(spec=BuildingRepository)
+    building = make_dummy_building()
+    repo.get_by_id.return_value = building
+    repo.has_policies.return_value = False
+
+    BuildingService(session, repo=repo).delete_building(1)
+
+    repo.delete.assert_called_once_with(building)
+    session.commit.assert_called_once()
+
+
+def test_delete_building_not_found():
+    repo = Mock(spec=BuildingRepository)
+    repo.get_by_id.return_value = None
+
+    with pytest.raises(NotFoundError):
+        BuildingService(Mock(), repo=repo).delete_building(404)

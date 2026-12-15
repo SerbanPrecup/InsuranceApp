@@ -51,3 +51,9 @@ class ClientItem(MethodView):
     def put(self, payload, client_id: int):
         service = ClientService(db.session)
         return service.update_client(client_id, payload)
+
+    @blp.response(204)
+    @blp.alt_response(409, description="The client has policies.")
+    def delete(self, client_id: int):
+        """Delete a client and its buildings, if it has no policies."""
+        ClientService(db.session).delete_client(client_id)

@@ -230,3 +230,36 @@ def test_search_clients_invalid_page_raises_validation():
 
     with pytest.raises(ValidationError):
         svc.search_clients(name=None, identifier=None, page=1, page_size=0)
+
+
+def test_delete_client_refused_when_it_has_policies():
+    session = Mock()
+    repo = Mock(spec=ClientRepository)
+    repo.get_by_id.return_value = make_client_model()
+    repo.has_policies.return_value = True
+
+    with pytest.raises(ConflictError):
+        ClientService(session, repo=repo).delete_client(1)
+    repo.delete.assert_not_called()
+    session.commit.assert_not_called()
+
+
+def test_delete_client_without_policies():
+    session = Mock()
+    repo = Mock(spec=ClientRepository)
+    client = make_client_model()
+    repo.get_by_id.return_value = client
+    repo.has_policies.return_value = False
+
+    ClientService(session, repo=repo).delete_client(1)
+
+    repo.delete.assert_called_once_with(client)
+    session.commit.assert_called_once()
+
+
+def test_delete_client_not_found():
+    repo = Mock(spec=ClientRepository)
+    repo.get_by_id.return_value = None
+
+    with pytest.raises(NotFoundError):
+        ClientService(Mock(), repo=repo).delete_client(404)

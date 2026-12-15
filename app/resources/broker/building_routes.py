@@ -51,3 +51,9 @@ class BuildingItem(MethodView):
     def put(self, payload, building_id: int):
         service = BuildingService(db.session)
         return service.update_building(building_id, payload)
+
+    @blp.response(204)
+    @blp.alt_response(409, description="The building has policies.")
+    def delete(self, building_id: int):
+        """Delete a building that has no policies."""
+        BuildingService(db.session).delete_building(building_id)

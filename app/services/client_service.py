@@ -10,6 +10,7 @@ from app.services.errors import ValidationError, NotFoundError, ConflictError
 logger = logging.getLogger(__name__)
 EMAIL_ALREADY_EXISTS = "email already exists."
 PHONE_ALREADY_EXISTS = "phone already exists."
+CLIENT_HAS_POLICIES = "Client has policies and cannot be deleted."
 
 
 def _raise_unique_conflict(
@@ -106,6 +107,20 @@ class ClientService:
             "Updated client id=%s fields=%s", client.id, list(data.keys())
         )
         return client
+
+    def delete_client(self, client_id: int) -> None:
+        """Delete a client and its buildings; refused once it has policies."""
+        client = self.get_client_by_id(client_id)
+        if self.repo.has_policies(client_id):
+            logger.info(
+                "Delete client refused: client has policies client_id=%s",
+                client_id,
+            )
+            raise ConflictError("policies", CLIENT_HAS_POLICIES)
+
+        self.repo.delete(client)
+        commit_or_raise(self.session, "Client", "deleted")
+        logger.info("Deleted client id=%s", client_id)
 
     def _validate_unique_email(
         self, client_id: int | None, email: str | None

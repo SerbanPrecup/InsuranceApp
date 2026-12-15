@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Center, Group, Loader, Pagination, Stack, Table, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Badge, Button, Center, Group, Loader, Modal, Pagination, Stack, Table, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconAlertTriangle, IconInbox } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -185,5 +185,37 @@ export function LinkRow({ to, children }: { to: string; children: ReactNode }) {
     >
       {children}
     </Table.Tr>
+  )
+}
+
+/** Asks before a destructive action; the confirm button is red. */
+export function ConfirmDeleteModal({
+  opened,
+  onClose,
+  title,
+  message,
+  loading,
+  onConfirm,
+}: {
+  opened: boolean
+  onClose: () => void
+  title: string
+  message: string
+  loading: boolean
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Modal opened={opened} onClose={onClose} title={title}>
+      <Text size="sm">{message}</Text>
+      <Group justify="flex-end" mt="lg">
+        <Button variant="default" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
+        <Button color="red" loading={loading} onClick={onConfirm} data-autofocus>
+          {t('common.delete')}
+        </Button>
+      </Group>
+    </Modal>
   )
 }

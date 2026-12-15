@@ -1,8 +1,8 @@
 import logging
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from app.models import ClientModel
+from app.models import ClientModel, PolicyModel
 from app.repositories.base import paginate
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,17 @@ class ClientRepository:
 
     def get_by_id(self, client_id: int) -> ClientModel | None:
         return self.session.get(ClientModel, client_id)
+
+    def has_policies(self, client_id: int) -> bool:
+        stmt = select(exists().where(PolicyModel.client_id == client_id))
+        return bool(self.session.execute(stmt).scalar())
+
+    def delete(self, client: ClientModel) -> None:
+        """Delete the client together with its buildings."""
+        logger.debug("Repo: delete client id=%s", client.id)
+        for building in client.buildings:
+            self.session.delete(building)
+        self.session.delete(client)
 
     def get_by_identifier(self, identifier: str) -> ClientModel | None:
         stmt = select(ClientModel).where(ClientModel.identifier == identifier)

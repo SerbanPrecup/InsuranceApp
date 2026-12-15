@@ -99,6 +99,7 @@ export interface Policy {
   id: number
   policy_number: string
   status: PolicyStatus
+  building_id: number
   start_date: string
   end_date: string
   base_premium: string

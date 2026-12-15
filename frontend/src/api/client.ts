@@ -88,6 +88,10 @@ export async function post<T>(path: string, body?: unknown): Promise<T> {
   return (await request('POST', path, body)).json()
 }
 
+export async function del(path: string): Promise<void> {
+  await request('DELETE', path)
+}
+
 export async function put<T>(path: string, body: unknown): Promise<T> {
   return (await request('PUT', path, body)).json()
 }
